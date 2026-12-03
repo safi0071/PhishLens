@@ -99,3 +99,13 @@ Any deviation from the above is recorded here with its date and reason.
    class (average precision with `pos_label=0`), consistent with the spec's
    instruction that phishing metrics use `pos_label=0`. ROC-AUC is reported on
    the native `label == 1` score, which is symmetric anyway.
+
+## Deviations
+2026-12-04 — Expected finding for E5 was "every published correction still
+above 99% accuracy". FALSIFIED. Four of five corrections applied individually
+remain above 99.7%; the combination (url_only + host-only + domain-grouped,
+14 features) falls to 80.44% on the full sample. However that configuration
+still scores 64.76% balanced accuracy under matched support. Revised claim:
+corrections reduce inflation on the full sample without recovering
+discriminative power where the classes overlap. Original hypothesis retained
+above, unedited.
