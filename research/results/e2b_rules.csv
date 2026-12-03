@@ -1,0 +1,4 @@
+rule,parameters,predicts_when_true,accuracy,fires_on_legit_frac,fires_on_phish_frac,tn,fp,fn,tp
+URLSimilarityIndex == 100 -> legit,0,legit,0.9966665959837995,1.0,0.007786418346624399,100159,786,0,134850
+https + www + no path -> legit,0,legit,0.997340910536695,1.0,0.00621130318490267,100318,627,0,134850
+degenerate page -> phish,0,phish,0.6697979176827329,0.0,0.2286888899895983,23085,77860,0,134850
