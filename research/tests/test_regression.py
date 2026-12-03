@@ -177,7 +177,22 @@ def test_accuracy_moves_at_most_one_point_to_full_template():
             assert delta <= 1.0, "%s/%s accuracy moved %.3f pp" % (fs, model, delta)
 
 
-def test_every_e5_correction_above_99_on_full_dataset():
+def test_individual_corrections_above_99_but_combination_is_not():
+    """Each correction applied alone still looks excellent; stacking them all
+    is the only configuration that does not, and it still fails under matched
+    support."""
     e5 = _results("e5_corrections.csv")
-    bad = e5[e5.full_acc < 0.99]
-    assert bad.empty, bad[["correction", "full_acc"]].to_string(index=False)
+    individual = ["drop_label_derived", "drop_content_too",
+                  "host_only_normalisation", "domain_grouped_split"]
+    ind = e5[e5.correction.isin(individual)]
+    assert set(ind.correction) == set(individual), sorted(set(ind.correction))
+    bad = ind[ind.full_acc < 0.99]
+    assert bad.empty, bad[["correction", "split", "full_acc"]].to_string(
+        index=False)
+
+    comb = e5[e5.correction == "all_combined"]
+    assert not comb.empty
+    assert (comb.full_acc < 0.99).all(), comb[
+        ["correction", "split", "full_acc"]].to_string(index=False)
+    assert (comb.matched_bal_acc < 0.75).all(), comb[
+        ["correction", "split", "matched_bal_acc"]].to_string(index=False)

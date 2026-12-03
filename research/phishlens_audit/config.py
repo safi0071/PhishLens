@@ -29,6 +29,10 @@ NON_FEATURE = ("FILENAME", "URL", "Domain", "TLD", "Title", "label", "reg")
 
 EXPECTED_SIZES = {"all": 50, "no_leak": 45, "url_only": 19}
 
+# Rate metrics scanned by the E5 perfect-cell diagnostic (counts excluded).
+PANEL_SCAN = ["acc", "bal_acc", "precision", "recall", "f1", "roc_auc",
+              "pr_auc", "phish_precision", "phish_recall"]
+
 # label semantics in this dataset: 1 = legitimate, 0 = phishing
 LEGIT, PHISH = 1, 0
 
