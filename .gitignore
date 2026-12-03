@@ -26,3 +26,7 @@ frontend/dist/
 
 # Local environment and generated reports
 .env
+
+# Research build
+research/data/external/*
+!research/data/external/README.md
