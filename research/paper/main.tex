@@ -1,0 +1,133 @@
+%% PhiUSIIL overlap audit - paper scaffold.
+%%
+%% Prose is intentionally empty: each section carries a \todo{} note saying what
+%% it must argue, and the author writes the text. Every number comes from
+%% tables/*.tex, regenerated from research/results/*.csv by build_tables.py.
+%% Build with: make paper
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+
+%% Lightweight \todo so the scaffold builds without the todonotes package.
+%% Swap for \usepackage{todonotes} if margin notes are preferred.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} \textit{#1}\textbf{]}}}
+
+\begin{document}
+
+\title{Non-Repairable by Construction: A Common-Support Audit of the
+PhiUSIIL Phishing URL Dataset}
+
+\author{\IEEEauthorblockN{Muhammad Safi Ur Rehman}
+\IEEEauthorblockA{BS Software Engineering\\
+Air University, Islamabad\\
+Student ID 231987}}
+
+\maketitle
+
+\begin{abstract}
+\todo{Write last. State the measured overlap in URL surface form, that
+feature-level and split-level corrections each still report over 99\% accuracy,
+and that no correction recovers a valid estimate because the matched-support
+subset is too small to support one. No claim here may exceed what a committed
+CSV shows.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+phishing detection, dataset bias, common support, evaluation methodology,
+reproducibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+\todo{Argue that near-perfect benchmark accuracy on PhiUSIIL is an artifact of
+the sampling frame, not of model skill, and state the five contributions:
+artifact inventory, graded common-support measurement, matched re-evaluation,
+sufficiency audit of published corrections, external transfer check.}
+
+\section{Related Work}
+
+\subsection{Dataset critiques}
+\todo{Position against \cite{sanchezpaniagua2022login}, which named this exact
+sampling flaw and built PILU-90K to fix it, and against
+\cite{prasad2024phiusiil}, the dataset under audit. Cite
+\cite{northcutt2021labelerrors} as precedent for auditing a standing benchmark.}
+
+\subsection{Evaluation methodology}
+\todo{Frame the work as an instance of the pitfalls named in
+\cite{arp2022dosdonts} and \cite{kapoor2023leakage}, using the grouped-split
+correction from \cite{pendlebury2019tesseract} and the common-support framing
+of \cite{damour2021overlap}.}
+
+\subsection{Positioning}
+\todo{State plainly what is not new: the individual artifacts were documented
+before in public repositories and preprints. The contribution is the overlap
+measurement, the sufficiency audit, and the non-repairability conclusion.}
+
+\section{Dataset and Verified Artifacts}
+\todo{Report provenance and integrity, then argue from Table~\ref{tab:e2} that
+at least three artifacts are each independently sufficient, so no single
+feature removal can work.}
+
+\input{tables/e2_decomposition}
+
+\section{Common-Support Analysis}
+\todo{Argue from Table~\ref{tab:e3} that the legitimate class is retained in
+full at every restriction level while the phishing class collapses, so the two
+classes share almost no common support in URL surface form.}
+
+\input{tables/e3_support}
+
+\todo{Then argue from Table~\ref{tab:e4} that under matched support the
+URL-only models fall to near chance, and that the no-leak set stays high only
+because the content block is a second independently sufficient artifact.}
+
+\input{tables/e4_matched}
+
+\section{Audit of Published Corrections}
+\todo{Argue from Table~\ref{tab:e5} that corrections acting on the feature
+matrix or on the split leave the headline accuracy intact, that only
+surface-parity normalisation deflates it, and that none recovers discriminative
+power under matched support.}
+
+\input{tables/e5_corrections}
+
+\section{Metric Sensitivity}
+\todo{Argue from Fig.~\ref{fig:e6} that accuracy is the wrong instrument: it
+barely moves across the restriction sequence while ROC-AUC and PR-AUC collapse.}
+
+\input{tables/e6_figure}
+
+\section{External Validation}
+\todo{Report the transfer result, with false-positive rate given separately for
+legitimate homepages and legitimate deep links. If no external corpus was
+present, say the experiment was skipped and substitute no estimate.}
+
+\section{Threats to Validity}
+\todo{State that the artifacts were previously documented, that descriptors are
+recomputed from the raw URL string, that underpowered cells are flagged and not
+interpreted, that the free-hosting list is hand-maintained, that the conclusion
+is about PhiUSIIL alone, and that a stronger model cannot create overlap the
+sample does not contain.}
+
+\section{Conclusion}
+\todo{Restate the measured numbers and conclude that the dataset is not
+repairable from within: corrections act on features and splits, the defect is
+in the sampling frame, and the matched subset a correction would have to be
+validated on does not exist at usable size.}
+
+\section*{Reproducibility Statement}
+\todo{Point to research/PREREGISTRATION.md, committed before any experiment
+code; to run\_all.py, which reproduces every CSV; to the acceptance checks in
+research/tests; to the five fixed seeds; to the pinned requirements; and to the
+row-index manifests. Note that the dataset is the UCI release id 967 and is not
+redistributed here.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -109,3 +109,10 @@ still scores 64.76% balanced accuracy under matched support. Revised claim:
 corrections reduce inflation on the full sample without recovering
 discriminative power where the classes overlap. Original hypothesis retained
 above, unedited.
+
+### 2026-12-04 (second revision)
+
+After fixing `host_only_normalisation` to apply to the `url_only` feature set,
+host-only alone scores 80.44% domain-disjoint and 81.84% random. The earlier
+80.44% attributed to `all_combined` was host-only doing the work. Final claim
+recorded in test docstring.

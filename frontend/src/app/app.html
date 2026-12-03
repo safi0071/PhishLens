@@ -15,7 +15,7 @@
     <h2>Prediction module</h2>
     <p>Paste a JSON object containing numeric feature names and values from the model's expected feature set.</p>
     <label for="api">Flask API base URL</label>
-    <input id="api" [(ngModel)]="apiUrl" placeholder="http://127.0.0.1:5000">
+    <input id="api" [(ngModel)]="apiUrl" placeholder="API base URL">
     <label for="features">Feature JSON</label>
     <textarea id="features" [(ngModel)]="jsonInput" rows="10" placeholder='{"URLLength": 42, "IsHTTPS": 1}'></textarea>
     <div class="actions">

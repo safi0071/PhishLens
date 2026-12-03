@@ -1,0 +1,29 @@
+# Render blueprint for the PhishLens backend.
+#
+# model.pkl is not in the repository (it is gitignored and the PhiUSIIL CSV is
+# not redistributed). Either add a build step that downloads the dataset and
+# runs `python train.py`, or attach a disk and upload model.pkl to it. Until a
+# model is present the service starts and /health reports model_ready=false.
+services:
+  - type: web
+    name: phishlens-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "5000"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # Set this to the deployed frontend origin to stop serving CORS to "*".
+      - key: ALLOWED_ORIGIN
+        sync: false
+    disk:
+      name: phishlens-model
+      mountPath: /app/state
+      sizeGB: 1

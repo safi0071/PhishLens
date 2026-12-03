@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../environments/environment';
 
 type FeatureMap = Record<string, number | null>;
 
@@ -13,7 +14,7 @@ type FeatureMap = Record<string, number | null>;
   styleUrl: './app.css'
 })
 export class App {
-  apiUrl = 'http://127.0.0.1:5000';
+  apiUrl = environment.apiUrl;
   jsonInput = '';
   result: any = null;
   error = '';

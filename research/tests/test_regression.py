@@ -177,22 +177,49 @@ def test_accuracy_moves_at_most_one_point_to_full_template():
             assert delta <= 1.0, "%s/%s accuracy moved %.3f pp" % (fs, model, delta)
 
 
-def test_individual_corrections_above_99_but_combination_is_not():
-    """Each correction applied alone still looks excellent; stacking them all
-    is the only configuration that does not, and it still fails under matched
-    support."""
-    e5 = _results("e5_corrections.csv")
-    individual = ["drop_label_derived", "drop_content_too",
-                  "host_only_normalisation", "domain_grouped_split"]
-    ind = e5[e5.correction.isin(individual)]
-    assert set(ind.correction) == set(individual), sorted(set(ind.correction))
-    bad = ind[ind.full_acc < 0.99]
-    assert bad.empty, bad[["correction", "split", "full_acc"]].to_string(
-        index=False)
+# Corrections whose feature set still contains the label-derived block.
+# `domain_grouped_split` uses all 50 features; `host_only_with_content` is the
+# control that keeps LABEL_DERIVED + CONTENT alongside the rebuilt host features.
+RETAINS_LABEL_DERIVED = {"domain_grouped_split", "host_only_with_content"}
 
-    comb = e5[e5.correction == "all_combined"]
-    assert not comb.empty
-    assert (comb.full_acc < 0.99).all(), comb[
+FEATURE_OR_SPLIT_LEVEL = ["drop_label_derived", "drop_content_too",
+                          "domain_grouped_split"]
+
+
+def test_only_surface_parity_correction_reduces_inflation():
+    """Corrections acting on the feature matrix or the split leave inflation
+    intact; only surface-parity normalisation reduces it, and none recovers
+    discriminative power under matched support.
+
+    (a) drop_label_derived, drop_content_too and domain_grouped_split all stay
+        at or above 0.99 full-dataset accuracy under both split policies, so
+        feature-level and split-level fixes do not deflate the headline number.
+    (b) host_only_normalisation falls below 0.90 under both split policies: the
+        surface-parity fix is the only one that bites.
+    (c) Every correction either sits below 0.75 balanced accuracy under matched
+        support or still carries the label-derived block, so none of them
+        recovers discriminative power on a matched sample.
+    """
+    e5 = _results("e5_corrections.csv")
+
+    # (a) feature-level and split-level fixes leave inflation intact
+    fs = e5[e5.correction.isin(FEATURE_OR_SPLIT_LEVEL)]
+    assert set(fs.correction) == set(FEATURE_OR_SPLIT_LEVEL), sorted(
+        set(fs.correction))
+    assert set(fs.split) == {"random", "domain_disjoint"}, sorted(set(fs.split))
+    bad_a = fs[fs.full_acc < 0.99]
+    assert bad_a.empty, "(a) " + bad_a[
         ["correction", "split", "full_acc"]].to_string(index=False)
-    assert (comb.matched_bal_acc < 0.75).all(), comb[
+
+    # (b) surface-parity normalisation is the only correction that deflates it
+    ho = e5[e5.correction == "host_only_normalisation"]
+    assert set(ho.split) == {"random", "domain_disjoint"}, sorted(set(ho.split))
+    bad_b = ho[ho.full_acc >= 0.90]
+    assert bad_b.empty, "(b) " + bad_b[
+        ["correction", "split", "full_acc"]].to_string(index=False)
+
+    # (c) no correction recovers discriminative power under matched support
+    bad_c = e5[(e5.matched_bal_acc >= 0.75)
+               & (~e5.correction.isin(RETAINS_LABEL_DERIVED))]
+    assert bad_c.empty, "(c) " + bad_c[
         ["correction", "split", "matched_bal_acc"]].to_string(index=False)
