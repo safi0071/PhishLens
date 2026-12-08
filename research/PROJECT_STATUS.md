@@ -298,3 +298,4 @@ Append one line per working session. Newest last.
 - 2026-12-04 — Audit built and run, E1–E7. E5 hypothesis falsified once (host-only works). Artifact 4 discovered. Canonical extractor, training script, parity tests, three-path backend written.
 - 2026-12-08 — E5 three fixes: split-policy bug, assertion (c) widened to two artifact families, duplicate row dropped. E8 and training run in repo. 56 tests pass. Controlled-comparison pair corrected.
 - 2026-12-08 (late) — Serving code placed, conftest fixed, 56 tests green under bare pytest.
+- 2026-12-09 — Full paper draft assembled (8pp). PILU-60K request sent via supervisor.
