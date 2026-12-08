@@ -194,7 +194,8 @@ def table_e5():
             f(r["matched_roc_auc"])))
     body = r"""\begin{table*}[t]
 \caption{Correction audit (E5) under both split policies. The matched baseline
-is the full-template subset and is always domain-disjoint.}
+is the full-template subset, evaluated under the same split policy as the
+full-sample column in that row.}
 \label{tab:e5}
 \centering
 \footnotesize

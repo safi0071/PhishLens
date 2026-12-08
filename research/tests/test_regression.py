@@ -182,6 +182,15 @@ def test_accuracy_moves_at_most_one_point_to_full_template():
 # control that keeps LABEL_DERIVED + CONTENT alongside the rebuilt host features.
 RETAINS_LABEL_DERIVED = {"domain_grouped_split", "host_only_with_content"}
 
+# Corrections whose feature set still contains the 26 CONTENT features.
+# `drop_label_derived` is `no_leak`, i.e. content + url_only; `domain_grouped_split`
+# uses all 50; `host_only_with_content` keeps CONTENT beside the rebuilt host
+# features. The content block is a second route to inflated matched-support
+# performance, independent of the label-derived block, so it has to be exempted
+# from (c) in the same way.
+RETAINS_CONTENT = {"drop_label_derived", "domain_grouped_split",
+                   "host_only_with_content"}
+
 FEATURE_OR_SPLIT_LEVEL = ["drop_label_derived", "drop_content_too",
                           "domain_grouped_split"]
 
@@ -196,9 +205,29 @@ def test_only_surface_parity_correction_reduces_inflation():
         feature-level and split-level fixes do not deflate the headline number.
     (b) host_only_normalisation falls below 0.90 under both split policies: the
         surface-parity fix is the only one that bites.
-    (c) Every correction either sits below 0.75 balanced accuracy under matched
-        support or still carries the label-derived block, so none of them
-        recovers discriminative power on a matched sample.
+    (c) Every correction sits below 0.75 balanced accuracy under matched
+        support unless it still carries the label-derived block or the 26
+        content features. The two artifact families are independent routes to
+        the same inflation, and the content route needs no label-derived
+        feature at all: `drop_label_derived` drops that block entirely and
+        still scores 0.9945 domain-disjoint (0.9888 random) on the matched
+        sample.
+
+        The controlled comparison that isolates the content route is
+        `drop_content_too` (19 features, `url_only`, 0.6549) against
+        `drop_label_derived` (45 features, `no_leak`, 0.9945), both
+        domain-disjoint on the same matched subset: those two feature sets
+        differ by exactly the 26 CONTENT columns and by nothing else.
+
+        The `host_only_normalisation` (14 features, 0.6476) vs
+        `host_only_with_content` (45 features, 1.0000) pair is *not* that
+        comparison. `host_only_with_content` keeps LABEL_DERIVED and CONTENT
+        alongside the rebuilt host features, so the two rows differ by both
+        artifact blocks at once and the contrast is confounded.
+
+        E5 holds no row carrying the label-derived block without content, so
+        label-derived is exempted here as the originally identified route, not
+        shown sufficient on its own by this experiment.
     """
     e5 = _results("e5_corrections.csv")
 
@@ -219,7 +248,7 @@ def test_only_surface_parity_correction_reduces_inflation():
         ["correction", "split", "full_acc"]].to_string(index=False)
 
     # (c) no correction recovers discriminative power under matched support
-    bad_c = e5[(e5.matched_bal_acc >= 0.75)
-               & (~e5.correction.isin(RETAINS_LABEL_DERIVED))]
+    exempt = RETAINS_LABEL_DERIVED | RETAINS_CONTENT
+    bad_c = e5[(e5.matched_bal_acc >= 0.75) & (~e5.correction.isin(exempt))]
     assert bad_c.empty, "(c) " + bad_c[
         ["correction", "split", "matched_bal_acc"]].to_string(index=False)

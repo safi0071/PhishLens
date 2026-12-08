@@ -1,8 +1,9 @@
 """E5 - audit each published correction against the matched-support baseline.
 
 Every correction is evaluated under both splits (random and domain-disjoint),
-so the table shows each one both ways. The matched-support baseline is always
-domain-disjoint, as specified for the restriction sequence in E4.
+so the table shows each one both ways. The matched-support evaluation follows
+the row's own split policy, exactly as the full-dataset evaluation does, so a
+row reports one correction under one split throughout.
 """
 import os
 import pandas as pd
@@ -18,8 +19,11 @@ MATCHED_LEVEL = "4_full_template"
 CHANCE_BAND = 0.70       # "near chance" ceiling for the matched contrast
 SPLITS = (("random", False), ("domain_disjoint", True))
 
-# The four corrections each applied on its own, plus one control and the
-# stacked combination. `role` is carried into the CSV.
+# The four corrections each applied on its own, plus one control. The stacked
+# combination is not a separate row: `host_only_normalisation` already applies
+# host-only normalisation to the `url_only` set, so that row under
+# split=domain_disjoint *is* url_only + host-only + grouped. See
+# PREREGISTRATION.md, 2026-12-08 FIX 3. `role` is carried into the CSV.
 INDIVIDUAL = ("drop_label_derived", "drop_content_too",
               "host_only_normalisation", "domain_grouped_split")
 
@@ -60,10 +64,6 @@ def corrections(df):
          "normalisation cannot affect them and they bypass the correction"),
         ("domain_grouped_split", "Pendlebury et al. TESSERACT 2019",
          fs["all"], None, "correction", ""),
-        ("all_combined", "url_only + host-only + grouped",
-         list(REBUILT_COLS), host_only_features, "combination",
-         "same feature set as host_only_normalisation; differs only by the "
-         "split, which the split column now varies for every row"),
     ]
 
 
@@ -108,8 +108,9 @@ def run(df, d, outdir):
         for split_name, grouped in SPLITS:
             full = evaluate(df, cols, grouped=grouped, model="XGBoost",
                             X_override=Xo, collect=True)
-            # the matched baseline is always domain-disjoint (see E4)
-            matched = evaluate(df, cols, mask=matched_mask, grouped=True,
+            # the matched baseline follows this row's split policy, the same
+            # way the full-dataset evaluation above does
+            matched = evaluate(df, cols, mask=matched_mask, grouped=grouped,
                                model="XGBoost", X_override=Xo, collect=True)
             rows.append({
                 "experiment": "E5", "correction": name, "role": role,
@@ -123,7 +124,7 @@ def run(df, d, outdir):
                 "full_pr_auc": full.get("pr_auc"),
                 "full_phish_recall": full.get("phish_recall"),
                 "matched_level": MATCHED_LEVEL,
-                "matched_split": "domain_disjoint",
+                "matched_split": split_name,
                 "matched_n": matched["n"],
                 "matched_n_phish": matched["n_phish"],
                 "matched_underpowered": matched["underpowered"],
