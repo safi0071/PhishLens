@@ -33,7 +33,17 @@ def _entropy(s):
     return -sum((c / n) * math.log2(c / n) for c in counts.values())
 
 
-def surface_features(s):
+def surface_features(s, host=None):
+    """Surface features of the string `s`.
+
+    `host` is the host of the URL that `s` came from, and only IsIP uses it.
+    IsIP is a property of the host, not of the string being measured. Before
+    2026-12-09 `url_surface_features` passed a whole URL here, scheme included,
+    so `is_ip_literal` saw "http://1.2.3.4/..." and IsIP came out identically 0
+    on every row of the corpus. Callers that pass a host as `s` may leave it
+    None. The definition matches urlfeatures.extract()'s IsDomainIP, which is
+    the canonical one; verified equal on all 235,795 PhiUSIIL rows.
+    """
     n = len(s) or 1
     letters = sum(ch.isalpha() for ch in s)
     digits = sum(ch.isdigit() for ch in s)
@@ -52,7 +62,7 @@ def surface_features(s):
         "SpecialRatio": special / n,
         "LongestLabel": max((len(x) for x in labels), default=0),
         "ShannonEntropy": _entropy(s),
-        "IsIP": int(is_ip_literal(s)),
+        "IsIP": int(is_ip_literal(host if host is not None else s)),
         "TLDLength": len(labels[-1]) if len(labels) > 1 else 0,
     }
 
@@ -60,7 +70,7 @@ def surface_features(s):
 def host_only_features(df):
     """Feature frame rebuilt from the www-stripped host, aligned to df.index."""
     hosts = [strip_www(host_of(str(u)).lower()) for u in df["URL"]]
-    rows = [surface_features(h) for h in hosts]
+    rows = [surface_features(h, host=h) for h in hosts]
     return pd.DataFrame(rows, index=df.index, columns=REBUILT_COLS)
 
 
@@ -74,6 +84,10 @@ def url_surface_features(urls):
     Needed for E7: PhiUSIIL's own 19 URL features come from the authors'
     extractor, which is not distributed, so a cross-corpus test must recompute
     one representation from the raw URL string on both sides.
+
+    IsIP is taken from the host (fixed 2026-12-09). It was previously computed
+    on the whole URL string including the scheme, so it was 0 on every row —
+    including all 608 IP-hosted PhiUSIIL URLs, every one of them phishing.
     """
     from .descriptors import strip_scheme
 
@@ -82,7 +96,7 @@ def url_surface_features(urls):
         u = str(u)
         host = host_of(u).lower()
         tail = strip_scheme(u)[len(host):]
-        f = surface_features(u)
+        f = surface_features(u, host=host)
         f.update({
             "IsHTTPS": int(u.startswith("https://")),
             "HasPath": int("/" in tail),

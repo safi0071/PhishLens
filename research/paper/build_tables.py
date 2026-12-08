@@ -22,6 +22,14 @@ RESTRICTION_SHORT = {
     "5_full_template_rendered": "+ rendered",
 }
 
+# Zero-overlap dimensions that are NOT steps in the nested chain above. They
+# are tabulated in their own panel: the chain's caption claims the legitimate
+# class is retained in full at every level, which is true of the chain and
+# false of these, so they must not be appended to it as further rows.
+UNNESTED_SHORT = {
+    "6_ip_hosted": "IP-hosted host",
+}
+
 
 def esc(x):
     return str(x).replace("\\", r"\textbackslash{}").replace("_", r"\_") \
@@ -118,16 +126,36 @@ sufficient: removing any one leaves accuracy unchanged.}
 
 def table_e3():
     d = read("e3_support.csv")
-    rows = []
-    for _, r in d.iterrows():
-        rows.append(r"%s & %d & %d & %d & %.2f\%% & %.2f\%% & %d\\" % (
-            esc(RESTRICTION_SHORT.get(r["level"], r["level"])),
+    # Older runs of E3 have no `nested` column; treat every level it knows as
+    # part of the chain and anything else as unnested.
+    if "nested" in d.columns:
+        nested = d[d["nested"].astype(bool)]
+        extra = d[~d["nested"].astype(bool)]
+    else:
+        nested = d[d.level.isin(RESTRICTION_SHORT)]
+        extra = d[~d.level.isin(RESTRICTION_SHORT)]
+
+    def line(r, labels):
+        return r"%s & %d & %d & %d & %.2f\%% & %.2f\%% & %d\\" % (
+            esc(labels.get(r["level"], r["level"])),
             int(r["n_total"]), int(r["n_legit"]), int(r["n_phish"]),
             float(r["retained_legit_pct"]), float(r["retained_phish_pct"]),
-            int(r["n_reg_domains"])))
+            int(r["n_reg_domains"]))
+
+    rows = [line(r, RESTRICTION_SHORT) for _, r in nested.iterrows()]
+    if not extra.empty:
+        rows += [r"\midrule",
+                 r"\multicolumn{7}{l}{\textit{Zero-overlap dimensions outside "
+                 r"the nested chain}}\\",
+                 r"\midrule"]
+        rows += [line(r, UNNESTED_SHORT) for _, r in extra.iterrows()]
+
     body = r"""\begin{table}[t]
-\caption{Common-support collapse (E3). The legitimate class is retained in
-full at every level; the phishing class is not.}
+\caption{Common-support collapse (E3). Across the nested chain the legitimate
+class is retained in full at every level while the phishing class is not. The
+final panel lists surface dimensions that are not steps in that chain: they
+select rows the template excludes, so the legitimate class is absent from them
+by construction rather than retained.}
 \label{tab:e3}
 \centering
 \footnotesize

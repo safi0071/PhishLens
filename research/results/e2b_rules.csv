@@ -1,4 +1,5 @@
-rule,parameters,predicts_when_true,accuracy,fires_on_legit_frac,fires_on_phish_frac,tn,fp,fn,tp
-URLSimilarityIndex == 100 -> legit,0,legit,0.9966665959837995,1.0,0.007786418346624399,100159,786,0,134850
-https + www + no path -> legit,0,legit,0.997340910536695,1.0,0.00621130318490267,100318,627,0,134850
-degenerate page -> phish,0,phish,0.6697979176827329,0.0,0.2286888899895983,23085,77860,0,134850
+rule,parameters,predicts_when_true,accuracy,precision_for_predicted_class,coverage_of_predicted_class,fires_on_legit_frac,fires_on_phish_frac,tn,fp,fn,tp
+URLSimilarityIndex == 100 -> legit,0,legit,0.9966665959837995,0.994205078297797,1.0,1.0,0.007786418346624399,100159,786,0,134850
+https + www + no path -> legit,0,legit,0.997340910536695,0.9953719081467703,1.0,1.0,0.00621130318490267,100318,627,0,134850
+degenerate page -> phish,0,phish,0.6697979176827329,1.0,0.2286888899895983,0.0,0.2286888899895983,23085,77860,0,134850
+host is an IP literal -> phish,0,phish,0.5744735893466782,1.0,0.0060230818762692555,0.0,0.0060230818762692555,608,100337,0,134850

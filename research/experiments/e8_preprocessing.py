@@ -20,9 +20,9 @@ import numpy as np, pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
-    from phishlens_audit.urlfeatures import legacy_phiusiil
+    from phishlens_audit.urlfeatures import legacy_phiusiil, extract
 except ImportError:
-    from urlfeatures import legacy_phiusiil
+    from urlfeatures import legacy_phiusiil, extract
 
 LEGIT, PHISH = 1, 0
 
@@ -44,6 +44,21 @@ def run(csv_path: str, outdir: str = "research/results"):
         "phish_n": int((df.URLLength[P] == U[P].str.len()).sum()),
         "phish_pct": round(100 * (df.URLLength[P] == U[P].str.len()).mean(), 4),
     }]
+
+    # A stored column that is simply wrong, independent of the truncation.
+    # IsDomainIP is a property of the host: canonical is _is_ip(hostname).
+    # PhiUSIIL marks hostnames that merely embed an IP and resolve by DNS,
+    # e.g. 64.47.167.72.host.secureserver.net, as IP literals. Unlike the
+    # truncation this is not class-dependent preprocessing -- it is an error --
+    # but it has the same consequence: the stored value cannot be reproduced
+    # from the URL by any correct rule.
+    canon_ip = U.map(lambda u: extract(u)["IsDomainIP"]).astype(int)
+    ip_ok = (df.IsDomainIP.astype(int) == canon_ip)
+    rows.append({
+        "check": "stored IsDomainIP == canonical host-based IsDomainIP",
+        "legit_n": int(ip_ok[L].sum()), "legit_pct": round(100 * ip_ok[L].mean(), 4),
+        "phish_n": int(ip_ok[P].sum()), "phish_pct": round(100 * ip_ok[P].mean(), 4),
+    })
 
     # how well the legacy rule reproduces the stored columns, given the label
     legacy = pd.DataFrame([legacy_phiusiil(u, t) for u, t in zip(U, trunc)])
@@ -74,6 +89,16 @@ def run(csv_path: str, outdir: str = "research/results"):
     print("A label-free serving-time rule cannot reproduce these values. Any model "
           "trained on the stored URL feature columns has irreducible train/serve "
           "skew. Recompute features instead (urlfeatures.extract).")
+
+    n_bad = int((~ip_ok).sum())
+    bad_legit = int((~ip_ok & L).sum())
+    print(f"\nstored IsDomainIP is wrong on {n_bad} rows "
+          f"({bad_legit} legitimate, {n_bad - bad_legit} phishing): hostnames "
+          "that embed an IP but resolve by DNS are flagged as IP literals, e.g. "
+          + ", ".join(U[~ip_ok].head(2).tolist()))
+    print("Canonical host-based IsDomainIP is true for "
+          f"{int(canon_ip[P].sum())} phishing and {int(canon_ip[L].sum())} "
+          "legitimate rows: a fourth zero-overlap surface dimension (E2b, E3).")
     print(f"\nwrote {path}")
     return out
 

@@ -1,255 +1,80 @@
 """PhishLens API.
 
-Three explicit response paths, chosen by what the caller could actually
-extract. The audit in research/ found that PhiUSIIL's legitimate class consists
-entirely of bare `https://www.<host>` homepages (134,850 of 134,850), that only
-0.62% of phishing rows share that surface form, and that 22.87% of phishing
-rows are pages that never rendered. Three consequences are enforced here:
+One model is served: the URL-only classifier in predict.py, trained by
+research/train_and_save.py on features recomputed from the raw URL string by
+research/phishlens_audit/urlfeatures.py. Its blueprint owns every route that
+returns a prediction.
 
-1. Missing page features are never imputed as zeros. An all-zero page vector is
-   the dataset's phishing signature, so imputing zeros on failed extraction
-   manufactures a phishing verdict. Instead the request falls back to the
-   URL-only model and the response is flagged.
-2. A URL with a path or a query is outside the training distribution: the
-   training data contains no legitimate deep links at all. Such a request gets
-   a warning, not a verdict.
-3. Every response carries `extraction_status` and `model_used`.
+The full-feature path that used to live here was removed on 2026-12-09. It
+could not be served honestly:
+
+  - URLSimilarityIndex needs the PhiUSIIL authors' private whitelist;
+  - TLDLegitimateProb and URLCharProb need their training-set statistics;
+  - the 26 content features need the page fetched and rendered;
+  - E8 shows the stored columns cannot be reproduced from the URL column
+    without the label.
+
+What remains of the audit's findings is enforced inside predict.py: a URL with
+a path or a query gets a warning rather than a verdict, because PhiUSIIL's
+legitimate class is entirely bare homepages, and content features are never
+imputed as zeros, because an all-zero content vector is the dataset's phishing
+signature.
 """
 import os
+import sys
 from pathlib import Path
 
-import joblib
-import numpy as np
-import pandas as pd
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from flask_cors import CORS
 
-import urlfeatures
+# predict.py imports the one extractor in the repository,
+# research/phishlens_audit/urlfeatures.py. Put research/ on the path so that
+# import resolves from a source checkout; the image copies the package in at
+# the same relative location. Appended, not prepended: research/ also contains
+# a tests/ directory, and it must not shadow anything already on the path.
+_RESEARCH = Path(__file__).resolve().parents[1] / "research"
+if _RESEARCH.is_dir() and str(_RESEARCH) not in sys.path:
+    sys.path.append(str(_RESEARCH))
+
+# Tolerant of both launch styles: "app:app" with backend/ on the path, and
+# "backend.app:app" from the repository root, which the Dockerfile's CMD uses.
+try:
+    from predict import bp as predict_bp
+except ImportError:  # pragma: no cover - depends on how the app is launched
+    from backend.predict import bp as predict_bp
 
 app = Flask(__name__)
-# Set ALLOWED_ORIGIN to the deployed frontend origin in production; it defaults
-# to "*" for local development only.
-ALLOWED_ORIGIN = os.environ.get("ALLOWED_ORIGIN", "*")
+# Browser clients are cross-origin: the Angular dev server and GitHub Pages are
+# both a different origin from this API. ALLOWED_ORIGIN names the one origin the
+# browser may call from; it defaults to the Angular dev server. In production set
+#   ALLOWED_ORIGIN=https://safi0071.github.io
+# (the GitHub Pages origin). It is deliberately not "*": the default should be
+# the narrow one, so a missing env var in production fails closed rather than
+# opening the API to every origin on the web.
+DEV_ORIGIN = "http://localhost:4200"
+ALLOWED_ORIGIN = os.environ.get("ALLOWED_ORIGIN", DEV_ORIGIN)
 CORS(app, resources={r"/*": {"origins": ALLOWED_ORIGIN}})
 
-MODEL_PATH = Path(__file__).resolve().parent / "model.pkl"
-_bundle = None
-
-# Response path names, carried in `extraction_status`.
-OK = "extraction_ok"
-FAILED = "extraction_failed"
-DEGENERATE = "degenerate_page"
-OOD = "out_of_distribution"
-
-OOD_NOTE = ("The training data contains no legitimate deep links: every "
-            "legitimate row in PhiUSIIL is a bare https://www. homepage. A URL "
-            "with a path or a query therefore sits outside the region the "
-            "model was fitted on, and any verdict would be extrapolation.")
-NO_IMPUTE_NOTE = ("Page features were not imputed. An all-zero page vector is "
-                  "the dataset's phishing signature, so filling missing "
-                  "extraction with zeros would manufacture a phishing verdict.")
-
-
-def get_bundle():
-    global _bundle
-    if _bundle is None and MODEL_PATH.exists():
-        _bundle = joblib.load(MODEL_PATH)
-    return _bundle
-
-
-def _has_url_model(bundle):
-    return bool(bundle) and bundle.get("url_pipeline") is not None
-
-
-def _predict_with(pipeline, X):
-    """Return (label, category, confidence, class_probabilities)."""
-    label = str(pipeline.predict(X)[0])
-    probs = None
-    confidence = None
-    if hasattr(pipeline, "predict_proba"):
-        p = pipeline.predict_proba(X)[0]
-        classes = [str(c) for c in pipeline.classes_]
-        probs = {c: float(v) for c, v in zip(classes, p)}
-        confidence = float(max(p))
-    # PhiUSIIL convention: label 0 = phishing, 1 = legitimate.
-    category = {"0": "Phishing", "1": "Legitimate"}.get(
-        label, "Predicted class: %s" % label)
-    return label, category, confidence, probs
-
-
-def _coerce(value):
-    if value is None or value == "":
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        raise ValueError("not numeric")
+ENDPOINTS = ["/health", "/model-card", "/predict"]
 
 
 @app.get("/")
 def index():
     return jsonify({
         "name": "PhishLens API",
-        "endpoints": ["/health", "/sample", "/predict"],
-        "response_paths": [OK, FAILED, DEGENERATE, OOD],
+        "model": "url_only",
+        "endpoints": ENDPOINTS,
+        "note": ("Only URL-only predictions are served. A URL with a path or a "
+                 "query returns a warning, not a verdict: the training data "
+                 "contains no legitimate deep links."),
     })
 
 
-@app.get("/health")
-def health():
-    bundle = get_bundle()
-    return jsonify({
-        "status": "ok",
-        "model_ready": bundle is not None,
-        "full_model_ready": bool(bundle) and bundle.get("pipeline") is not None,
-        "url_model_ready": _has_url_model(bundle),
-    })
-
-
-@app.get("/sample")
-def sample():
-    bundle = get_bundle()
-    if bundle is None:
-        return jsonify({"error": "Model not trained yet. Run python backend/train.py"}), 503
-    return jsonify({
-        "url": "https://www.example.com",
-        "features": {name: 0 for name in bundle["features"]},
-        "note": ("Example feature vector only, not extracted from a real URL. "
-                 "Sending it as-is will be read as a degenerate page."),
-    })
-
-
-@app.post("/predict")
-def predict():
-    bundle = get_bundle()
-    if bundle is None:
-        return jsonify({"error": "Model not trained yet. Run python backend/train.py"}), 503
-
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify({"error": "Send a JSON object with a 'url' and/or a 'features' object."}), 400
-
-    url = body.get("url")
-    supplied = body.get("features")
-    if supplied is not None and not isinstance(supplied, dict):
-        return jsonify({"error": "'features' must be an object."}), 400
-    if not url and not supplied:
-        return jsonify({"error": "Send at least one of 'url' or 'features'."}), 400
-
-    # ---------------------------------------------------- path 3: out of distribution
-    if url and urlfeatures.has_path_or_query(url):
-        return jsonify({
-            "url": url,
-            "extraction_status": OOD,
-            "model_used": None,
-            "verdict": None,
-            "prediction": None,
-            "category": None,
-            "confidence": None,
-            "warning": ("This URL has a path or a query, so it lies outside the "
-                        "training distribution. No verdict is returned."),
-            "reason": "url_has_path_or_query",
-            "note": OOD_NOTE,
-        }), 200
-
-    expected = list(bundle["features"])
-    url_only_expected = list(bundle.get("url_features") or [])
-
-    # Did the caller actually supply a usable page vector?
-    missing, bad = [], []
-    row = {}
-    if supplied:
-        for name in expected:
-            try:
-                v = _coerce(supplied.get(name))
-            except ValueError:
-                bad.append(name)
-                continue
-            if v is None:
-                missing.append(name)
-            else:
-                row[name] = v
-    else:
-        missing = expected
-
-    if bad:
-        return jsonify({"error": "Non-numeric values for: %s" % ", ".join(sorted(bad)[:10])}), 400
-
-    degenerate = bool(supplied) and urlfeatures.is_degenerate(row)
-    extraction_ok = (not missing) and not degenerate
-
-    # ---------------------------------------------------- path 1: full extraction
-    if extraction_ok:
-        X = pd.DataFrame([row], columns=expected)
-        label, category, confidence, probs = _predict_with(bundle["pipeline"], X)
-        return jsonify({
-            "url": url,
-            "extraction_status": OK,
-            "model_used": "full_feature_model",
-            "n_features_used": len(expected),
-            "verdict": category,
-            "prediction": label,
-            "category": category,
-            "confidence": confidence,
-            "class_probabilities": probs,
-            "reduced_confidence": False,
-        }), 200
-
-    # ------------------------------- path 2: failed extraction or degenerate page
-    status = DEGENERATE if degenerate else FAILED
-    if degenerate:
-        reason = ("The supplied page vector carries the unrendered signature "
-                  "(LineOfCode <= %d with no images, scripts, stylesheets or "
-                  "references). 22.87%% of PhiUSIIL phishing rows and 0 "
-                  "legitimate rows match it, so the full-feature model would be "
-                  "reading crawl failure, not page content."
-                  % urlfeatures.DEGENERATE_LOC_MAX)
-    else:
-        reason = ("Page features were not supplied or were incomplete (%d of %d "
-                  "missing), so the full-feature model cannot be used. %s"
-                  % (len(missing), len(expected), NO_IMPUTE_NOTE))
-
-    if not url:
-        return jsonify({
-            "extraction_status": status,
-            "model_used": None,
-            "verdict": None,
-            "prediction": None,
-            "confidence": None,
-            "error": ("Cannot fall back to the URL-only model without a 'url'. "
-                      + reason),
-        }), 400
-    if not _has_url_model(bundle):
-        return jsonify({
-            "url": url,
-            "extraction_status": status,
-            "model_used": None,
-            "verdict": None,
-            "prediction": None,
-            "confidence": None,
-            "error": ("URL-only model unavailable in this bundle. Retrain with "
-                      "python backend/train.py. " + reason),
-        }), 503
-
-    feats = urlfeatures.extract(url)
-    X = pd.DataFrame([[feats[c] for c in url_only_expected]],
-                     columns=url_only_expected)
-    label, category, confidence, probs = _predict_with(bundle["url_pipeline"], X)
-    return jsonify({
-        "url": url,
-        "extraction_status": status,
-        "model_used": "url_only_model",
-        "n_features_used": len(url_only_expected),
-        "verdict": category,
-        "prediction": label,
-        "category": category,
-        "confidence": confidence,
-        "class_probabilities": probs,
-        "reduced_confidence": True,
-        "reason": reason,
-        "missing_feature_count": len(missing),
-        "note": NO_IMPUTE_NOTE,
-    }), 200
+# GET /health, GET /model-card and POST /predict all come from predict.py.
+# /health is the blueprint's: it loads the model and answers 503 if
+# url_only.joblib will not load, which is what render.yaml's health check needs
+# to see. This module no longer defines a competing /health rule.
+app.register_blueprint(predict_bp)
 
 
 if __name__ == "__main__":

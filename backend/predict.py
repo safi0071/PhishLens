@@ -6,6 +6,10 @@ Mount in your Flask app:
     from predict import bp as predict_bp
     app.register_blueprint(predict_bp)
 
+It owns GET /health, GET /model-card and POST /predict. /health loads the model
+and answers 503 when url_only.joblib will not load, so a deployment health
+check can see a missing or unreadable model.
+
 Every response carries extraction_status and model_used so the frontend can show
 what the system actually knows, rather than a bare verdict the data cannot support.
 """
@@ -18,10 +22,13 @@ from flask import Blueprint, jsonify, request
 from joblib import load
 import pandas as pd
 
-try:
-    from phishlens_audit.urlfeatures import extract, describe, FEATURE_NAMES
-except ImportError:
-    from urlfeatures import extract, describe, FEATURE_NAMES
+# One extractor in the repository, imported from one place. There used to be a
+# second copy at backend/urlfeatures.py, and the image copied this module in
+# over it; two same-named modules computing different features is how a serving
+# path silently diverges from the trained model, so the copy is gone and the
+# fallbacks with it. app.py puts research/ on sys.path; the image ships
+# research/phishlens_audit at the same relative location.
+from phishlens_audit.urlfeatures import extract, describe, FEATURE_NAMES
 
 log = logging.getLogger(__name__)
 bp = Blueprint("predict", __name__)

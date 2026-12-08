@@ -26,6 +26,7 @@ sufficient: removing any one leaves accuracy unchanged.}
 -- & URLSimilarityIndex == 100 -> legit & 0.9967 & fires on 0.0078 of phish\\
 -- & https + www + no path -> legit & 0.9973 & fires on 0.0062 of phish\\
 -- & degenerate page -> phish & 0.6698 & fires on 0.2287 of phish\\
+-- & host is an IP literal -> phish & 0.5745 & fires on 0.0060 of phish\\
 \midrule
 \multicolumn{4}{l}{\textit{(c) Leave-one-artifact ladders (XGBoost, domain-disjoint)}}\\
 \midrule

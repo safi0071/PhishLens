@@ -237,3 +237,190 @@ recorded in test docstring.
     only as `host_only_normalisation` / `domain_disjoint`. All three describe a
     row that no longer exists; they are left in place unedited, as the other
     superseded text is.
+
+### 2026-12-09 — the serving path, an `IsIP` fix, and the IP-hosting dimension
+
+#12 changes the serving path only. #13 and #14 change experiment code:
+`rebuild.py` is imported by E5 and E7, and #14 touches E2, E3 and E8.
+
+12. **The full-feature serving path was removed; the API serves the URL-only
+    model only.** Not a change to any measurement. It makes the served system
+    match what the audit concluded, and it is recorded here because the
+    deleted endpoint is what earlier sessions described as the deployment.
+
+    `backend/app.py` carried a full-feature endpoint over a 50-column
+    `model.pkl` trained by `backend/train.py`. It could not be served honestly:
+    `URLSimilarityIndex` needs the PhiUSIIL authors' private whitelist,
+    `TLDLegitimateProb` and `URLCharProb` need their training-set statistics,
+    the 26 content features need the page fetched and rendered, and E8 shows
+    the stored columns are not reproducible from the released `URL` column
+    without the label. The endpoint was reachable and the Angular app did send
+    it feature vectors, which is what made it dishonest: nothing a caller can
+    obtain at serving time fills those columns.
+
+    Removed: `POST /predict-full`, `GET /sample`, the `model.pkl` loader
+    (`get_bundle`, `MODEL_PATH`, `_predict_with`, `_has_url_model`, `_coerce`),
+    `backend/urlfeatures.py`, `backend/train.py` (it imported that module and
+    trained that model) and `backend/Dockerfile` (unreferenced once
+    `render.yaml` moved, and it copied deleted files). `backend/model.pkl` was
+    already gitignored. The nine `/predict-full` tests went with the endpoint,
+    and `test_url_feature_extractor_matches_the_research_definition` with the
+    second extractor: it compared `backend/urlfeatures.py` against
+    `rebuild.url_surface_features`, and both sides of that comparison are now
+    gone or fixed (see #13). It had been failing since before this session.
+
+    **One extractor.** `backend/predict.py` now imports
+    `research/phishlens_audit/urlfeatures.py` and nothing else. There had been
+    two modules named `urlfeatures` computing different features — one in
+    `backend/`, one in `research/phishlens_audit/` — and the container image
+    copied the second over the first. Two same-named extractors is how a
+    serving path silently diverges from the model it serves, which is the
+    failure mode this study is about.
+
+    **`/health`.** `app.py` defined a `/health` that shadowed the blueprint's,
+    so the deployment health check always returned 200 and could not see a
+    missing model. There is now one rule, the blueprint's, which loads the
+    model and returns 503 when `url_only.joblib` will not load.
+
+    `render.yaml` now builds the repository-root `Dockerfile` with the whole
+    repository as context, because the service needs `backend/` and
+    `research/phishlens_audit/` and a context of `./backend` cannot reach the
+    second. The image copies only `__init__.py` and `urlfeatures.py` from that
+    package, so it does not pull the experiment code or xgboost.
+
+13. **`IsIP` is now computed from the host in `rebuild.py`. The bug was in the
+    E7 feature set, not the E5 one, and no reported number moves.**
+
+    `rebuild.surface_features` took `IsIP` from whatever string it was given.
+    `url_surface_features` (E7's transferable representation) passed the whole
+    URL, scheme included, so `is_ip_literal` was asked whether
+    `"http://1.2.3.4/login"` is an IP address: it is not, and `IsIP` came out
+    **identically 0 on all 235,795 rows**, not merely on the ones with a path.
+    (The brief described the old input as the URL minus its scheme; it was the
+    full URL. Either way the answer is 0 whenever a path follows the host.)
+    `host_only_features` (E5's representation) passed the www-stripped host, so
+    its `IsIP` was already the host-based value. The fix
+    gives `surface_features` an explicit `host` argument and makes
+    `url_surface_features` pass it; `host_only_features` passes the host it
+    already had. The definition now matches `urlfeatures.extract()`'s
+    `IsDomainIP`, which is the canonical one.
+
+    Measured on all 235,795 rows, against `urlfeatures.extract()` itself:
+
+    | feature set | rows differing from canonical | by class |
+    |---|---|---|
+    | `host_only_features` (E5) | **0** | — |
+    | `url_surface_features` (E7) | **608** | 608 phishing, 0 legitimate |
+    | PhiUSIIL's stored `IsDomainIP` column | 30 | 30 phishing, 0 legitimate |
+
+    PhiUSIIL contains 608 IP-hosted URLs and every one of them is phishing
+    (label 0); no legitimate row is IP-hosted. The 30 stored-column
+    disagreements run the other way — PhiUSIIL recorded `IsDomainIP = 1` for
+    hostnames that merely *embed* an IP and resolve by DNS, e.g.
+    `64.47.167.72.host.secureserver.net` and
+    `38.49.145.34.bc.googleusercontent.com`. The canonical definition calls
+    those not-an-IP, which is correct, so this is a further small instance of
+    the stored columns not being reproducible; it is not corrected here.
+
+    **E5 is unaffected, verified three ways.** `host_only_features(df)` built
+    with the pre-fix and post-fix module compares `.equals() == True` (235,795
+    × 14). The frame already carried 608 `IsIP == 1` rows, all phishing. E5 was
+    re-run on its own after the fix and `e5_corrections.csv` is identical in
+    every column of all 10 rows — `host_only_normalisation` / `domain_disjoint`
+    stays at `full_acc` 0.804390 and `matched_bal_acc` 0.647646. **The 80.44%
+    headline number does not move.** No expected value in
+    `tests/test_regression.py` was changed, and all 56 research tests pass.
+
+    **Nothing published was computed with the broken value.** E7 is the only
+    consumer of `url_surface_features`, and E7 has never run: `e7_external.csv`
+    holds a single `skipped — no external corpus` row and there is no E7 table
+    in `paper/tables/`. The fix is therefore entirely forward-looking — it
+    stops E7 from being run with an `IsIP` that is 0 for all 608 IP-hosted
+    phishing URLs once an external corpus arrives. E7 was not re-run, as
+    instructed; there is nothing to re-run.
+
+14. **IP-hosting recorded as a fourth zero-overlap surface dimension (E2b, E3),
+    and the stored `IsDomainIP` column shown to be wrong (E8).** A new
+    measurement, outside the preregistered protocol: E3's chain as preregistered
+    restricts on path/query, scheme and `www.` only. It is **not** a novelty
+    claim — an IP literal in the URL is a long-standing feature in this
+    literature (e.g. `having_IP_Address` in the UCI Phishing Websites set), so
+    it attaches to artifact 2 and its prior-work column, and needs a citation
+    check before the paper.
+
+    Canonical host-based `IsDomainIP` — `urlfeatures.extract()`'s definition,
+    already present in the descriptor frame as `is_ip` — is true for **608
+    phishing rows and 0 legitimate rows**: precision 1.0 for the phishing
+    class, covering 0.6023% of it. It is the same kind of fact as the three
+    template dimensions, so it is now reported beside them:
+    `descriptors.TEMPLATE_DIMENSIONS` names all four, E2b carries a fourth
+    zero-parameter rule (`host is an IP literal -> phish`), and E3 carries a
+    sixth row.
+
+    **E3's new row is deliberately not part of the nested chain.** The five
+    existing levels are strict subsets of one another, walking toward the
+    legitimate template; an IP-hosted URL cannot carry a `www.` label and none
+    of the 608 is https, so `6_ip_hosted` is **disjoint from levels 3, 4 and
+    5** and meets level 2 in exactly 8 rows (all phishing; measured, not
+    assumed). Adding it to `RESTRICTION_ORDER` would have broken the
+    strict-subset invariant that E4 and E6 rely on when they walk that list as
+    a monotone sequence, and would have silently changed their output without
+    a re-run. It therefore lives in a separate `UNNESTED_ORDER`, and E3 gained
+    a `nested` column so the two kinds of row cannot be read as one sequence:
+
+    | level | n_total | n_legit | n_phish | retained_phish_pct | nested |
+    |---|---|---|---|---|---|
+    | `4_full_template` | 135,477 | 134,850 | 627 | 0.6211 | True |
+    | `5_full_template_rendered` | 135,229 | 134,850 | 379 | 0.3755 | True |
+    | `6_ip_hosted` | 608 | **0** | 608 | 0.6023 | False |
+
+    E4, E5 and E6 are unchanged and were not re-run: `RESTRICTION_ORDER` is
+    untouched and E5 keys off `4_full_template` by name.
+
+    One caveat on the new row: E3's `underpowered` flag counts phishing rows
+    only, so `6_ip_hosted` reads `underpowered=False` on 608 phishing and 0
+    legitimate rows. Harmless here, because no metric is computed on that row —
+    it is a support count, not an evaluation — but a single-class subset is not
+    a thing to fit a model on, and the flag does not say so.
+
+    **E2b, the fourth zero-parameter rule.** `e2b_rules.csv` also gained two
+    columns, `precision_for_predicted_class` and
+    `coverage_of_predicted_class`, because precision is the property that makes
+    a dimension zero-overlap and the table previously only implied it through
+    `fires_on_legit_frac`. The three existing rules keep identical values in
+    every pre-existing column:
+
+    | rule | predicts | accuracy | precision | coverage |
+    |---|---|---|---|---|
+    | `URLSimilarityIndex == 100 -> legit` | legit | 0.996667 | 0.994205 | 1.000000 |
+    | `https + www + no path -> legit` | legit | 0.997341 | 0.995372 | 1.000000 |
+    | `degenerate page -> phish` | phish | 0.669798 | 1.000000 | 0.228689 |
+    | **`host is an IP literal -> phish`** | phish | 0.574474 | **1.000000** | **0.006023** |
+
+    The new rule fires on 608 rows and is right on all 608 (`fn = 0`: no
+    legitimate row is flagged). Its accuracy is low — 0.5745, barely above the
+    57.19% majority-class rate — precisely because its coverage is 0.60% of the
+    phishing class. That is the point of recording precision and coverage
+    separately: a dimension can be perfectly non-overlapping and still say
+    almost nothing about the bulk of the data, and hard rule 2 applies here as
+    much as to a model.
+
+    E2a (50 rows), E2c (26), E2d (5) and E2e (13 ablation rows) are all
+    unchanged, to `0.000e+00` on every metric — the new rule and the two new
+    columns are the only differences in E2.
+
+    **E8: PhiUSIIL's stored `IsDomainIP` is wrong on 30 rows, all phishing**
+    (stored 1, canonical 0; legitimate rows agree 134,850/134,850 = 100%,
+    phishing 100,915/100,945 = 99.9703%). The dataset flags hostnames that
+    merely *embed* an IP and resolve by DNS as IP literals, e.g.
+    `64.47.167.72.host.secureserver.net` and
+    `244.33.109.208.host.secureserver.net`. Unlike the truncation artifact this
+    is not class-dependent preprocessing but a plain error; it has the same
+    consequence, that the stored value cannot be reproduced from the released
+    `URL` column by any correct rule, and it is one more reason hard rule 7
+    exists. The stored column is not used anywhere in the study, so no result
+    depends on it; the E2b rule and the E3 level both use the canonical
+    host-based definition.
+
+
+

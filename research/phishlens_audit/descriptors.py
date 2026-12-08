@@ -26,6 +26,25 @@ FREE_HOSTS = (
     "wixsite.com",
 )
 
+# The surface dimensions on which the two classes have zero overlap, i.e. the
+# template descriptor. Each is a column of the descriptor frame below, computed
+# from the raw URL string only.
+#
+#   bare_home  no path and no query     every legitimate row is a bare homepage
+#   https      scheme is https          every legitimate row is https
+#   www        host starts "www."       every legitimate row has the www. label
+#   is_ip      host is an IP literal    608 phishing rows, 0 legitimate rows
+#
+# The first three are nested restrictions toward the legitimate template and
+# are walked in that order by restrictions.py. `is_ip` is the fourth dimension
+# and points the other way: it selects rows the template excludes, and is
+# reported beside the nested chain rather than inside it. Not a novelty claim:
+# an IP literal in the URL is a long-standing feature in this literature, and
+# the dimension attaches to artifact 2. Host-based, which
+# is the canonical definition (urlfeatures.extract()'s IsDomainIP); PhiUSIIL's
+# own stored IsDomainIP column disagrees on 30 rows, see E8.
+TEMPLATE_DIMENSIONS = ("bare_home", "https", "www", "is_ip")
+
 DEGENERATE_LOC_THRESHOLDS = (0, 2, 5, 10, 20)
 DEGENERATE_ZERO_COLS = ("NoOfImage", "NoOfJS", "NoOfCSS",
                         "NoOfExternalRef", "NoOfSelfRef")

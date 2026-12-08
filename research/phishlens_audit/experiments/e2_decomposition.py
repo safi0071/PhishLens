@@ -52,9 +52,17 @@ def _rule_row(name, rule, predicts, y):
         int(((y == 1) & (pred == 0)).sum()), int(((y == 1) & (pred == 1)).sum()))
     legit_cov = float(rule[y == LEGIT].mean()) if (y == LEGIT).any() else float("nan")
     phish_cov = float(rule[y == PHISH].mean()) if (y == PHISH).any() else float("nan")
+    # Precision and coverage of the class the rule asserts when it fires: a
+    # zero-overlap dimension is one where precision is exactly 1.0, however
+    # little of the class it covers.
+    fired = rule.to_numpy()
+    precision = float((y[fired] == predicts).mean()) if fired.any() else float("nan")
+    coverage = phish_cov if predicts == PHISH else legit_cov
     return {"rule": name, "parameters": 0, "predicts_when_true":
             "legit" if predicts == LEGIT else "phish",
             "accuracy": accuracy_score(y, pred),
+            "precision_for_predicted_class": precision,
+            "coverage_of_predicted_class": coverage,
             "fires_on_legit_frac": legit_cov, "fires_on_phish_frac": phish_cov,
             "tn": tn, "fp": fp, "fn": fn, "tp": tp}
 
@@ -65,6 +73,9 @@ def _e2b(df, d):
         ("URLSimilarityIndex == 100 -> legit", df["URLSimilarityIndex"] == 100, LEGIT),
         ("https + www + no path -> legit", d["bare_home"] & d["https"] & d["www"], LEGIT),
         ("degenerate page -> phish", d["degenerate"], PHISH),
+        # The fourth zero-overlap surface dimension. Host-based IsDomainIP, the
+        # canonical definition; the stored column is wrong on 30 rows (see E8).
+        ("host is an IP literal -> phish", d["is_ip"], PHISH),
     ]
     return pd.DataFrame([_rule_row(n, r, p, y) for n, r, p in rules])
 

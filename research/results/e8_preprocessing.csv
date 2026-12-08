@@ -1,6 +1,7 @@
 check,legit_n,legit_pct,phish_n,phish_pct
 URLLength == len(URL) - 1,134850,100.0,52299,51.8094
 URLLength == len(URL) exactly,0,0.0,48644,48.1886
+stored IsDomainIP == canonical host-based IsDomainIP,134850,100.0,100915,99.9703
 legacy rule reproduces URLLength,134850,100.0,100943,99.998
 legacy rule reproduces NoOfLettersInURL,134846,99.997,100333,99.3937
 legacy rule reproduces LetterRatioInURL (3dp tol),134846,99.997,100333,99.3937

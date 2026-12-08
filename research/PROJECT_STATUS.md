@@ -71,6 +71,14 @@ All from `PhiUSIIL_Phishing_URL_Dataset.csv`, UCI id 967: 235,795 rows,
 | 4 | Class-dependent preprocessing | `URLLength == len(URL)-1` for 100.00% of legit, 51.81% of phish | **Ours** |
 | 5 | No legitimate deep links | 0 in the dataset, so deployment FPR is unmeasurable from it | **Ours** |
 
+Artifact 2 has a fourth surface dimension beside path/query, scheme and `www.`:
+host-based `IsDomainIP` is true for **608 phishing rows and 0 legitimate rows**
+(precision 1.0, covering 0.6023% of the phishing class). Added to E2b and E3 on
+2026-12-09 (deviation #14). **Not a novelty claim** — an IP literal in the URL
+is one of the oldest features in this literature (e.g. `having_IP_Address` in
+the UCI Phishing Websites set), so it belongs to artifact 2's prior-work column
+and must be cited, not claimed. Needs a citation check before the paper.
+
 ### The overlap collapse (E3) — the paper's central table
 
 | Restriction | Legit | Phish | Phish retained |
@@ -80,6 +88,14 @@ All from `PhiUSIIL_Phishing_URL_Dataset.csv`, UCI id 967: 235,795 rows,
 | + https | 134,850 | 2,252 | 2.23% |
 | + `www.` (full template) | 134,850 | **627** | **0.62%** |
 | + page rendered | 134,850 | 379 | 0.38% |
+
+Reported beside that chain, not inside it (`nested=False` in `e3_support.csv`),
+because an IP-hosted URL cannot carry a `www.` label — it is the complement of
+a template step, not another step along it:
+
+| Dimension | Legit | Phish | Phish covered |
+|---|---|---|---|
+| IP-hosted host | **0** | 608 | 0.6023% |
 
 ### What survives under matched support (E4, url_only, domain-disjoint, 5 seeds)
 
@@ -145,43 +161,51 @@ That null is the thesis stated by the training script itself.
 | Component | State |
 |---|---|
 | `phishlens_audit/` package, loader, descriptors, splits, metrics, models | done |
-| `phishlens_audit/urlfeatures.py` — canonical extractor | done |
+| `phishlens_audit/urlfeatures.py` — canonical extractor | done; **the only extractor in the repository** |
+| `rebuild.py` — `IsIP` from the host | fixed 2026-12-09 (deviation #13); E5 unaffected, E7 had never run |
 | `train_and_save.py` — model + model card | done, runs in ~32s |
-| `experiments/e1`–`e8` | done |
-| `tests/` — 56 passing under `python -m pytest` | done |
-| `tests/test_parity.py` | passes; needs `conftest.py` repo-root insert for bare `pytest` |
-| `backend/predict.py` — three response paths | in place, not yet wired into `app.py` |
-| `backend/models/url_only.joblib` + model card | generated |
-| `Dockerfile`, `render.yaml` | in place, untested |
+| `experiments/e1`–`e8` | done; E2, E3 and E8 re-run 2026-12-09 for the IP-hosting dimension (deviation #14) |
+| `tests/` — 56 passing under `pytest research/tests` | done |
+| `tests/conftest.py` | present; bare `pytest research/tests` works |
+| `backend/predict.py` — URL-only service (verdict / warning / degraded) | **wired into `app.py` as a blueprint** |
+| `backend/app.py` | thin: CORS + `/` + the blueprint. Full-feature path deleted 2026-12-09 (deviation #12) |
+| `backend/tests/` — 15 passing under `pytest backend/tests` | done; `conftest.py` added |
+| `backend/models/url_only.joblib` + model card | generated, **committed to git** so the image carries it |
+| `Dockerfile`, `render.yaml` | **built and tested**: image serves `/health`, `/model-card`, `/predict`; `/health` is 503 when the model will not load |
+| `backend/urlfeatures.py`, `backend/train.py`, `backend/Dockerfile` | **deleted** 2026-12-09 |
+| `backend/model.pkl` (50 MB) | nothing loads it; gitignored, local copy left on disk |
 | `paper/` scaffold, `build_tables.py`, `refs.bib` | done |
 | Angular — API base URL in environment files | done |
-| Angular — render the three response paths | **not started** |
-| Backend deployed | **not started** |
+| Angular — render the three response paths | **not started**; the app does not match the API (posts a feature vector, calls `/sample`) and did not match the intended contract before this session either |
+| Backend deployed | **not started**; `ALLOWED_ORIGIN` must be set on Render or Pages is blocked |
 
 ---
 
 ## 6. What's left, in order
 
-1. **`research/tests/conftest.py`** — one-line repo-root `sys.path` insert so bare
-   `pytest` works. 5 min.
-2. **Wire `predict.py` into `backend/app.py`** — register the blueprint, CORS for
-   the Pages origin. Verify `/predict` on `https://www.paypal.com/signin`
-   returns `"result": "warning"`, not a verdict. 30 min.
-3. **Write the paper Results and Methods sections.** Unblocked — every number
-   except E7 exists. Leave E7 as a stub. **Author writes the prose.**
-4. **Angular: render `result`, `confidence`, `extraction_status`, `model_used`,
-   `explanation`.** The `warning` state needs its own UI — not a red or green
-   badge. 2–3h.
-5. **Deploy the backend** to Render, put the live URL in `environment.prod.ts`. 1h.
-6. **Figures** beyond E6: the support collapse, the metric divergence, the
+1. **Write the paper Results and Methods sections.** Unblocked — every number
+   except E7 exists. Leave E7 as a stub. **Author writes the prose.** This is
+   the deliverable with a deadline; it stays first.
+2. **Angular: move the app onto the URL-only contract.** `app.ts` posts
+   `{"features": ...}` to `/predict` and reads `res.prediction`, and calls
+   `/sample`. The API takes `{"url": ...}` and returns `result` /
+   `confidence` / `safe_to_block` / `explanation`, and `/sample` is gone. The
+   `warning` state needs its own UI — not a red or green badge. Note this was
+   already broken against the intended contract before the endpoint was
+   deleted, so nothing regressed when it went. 2–3h.
+3. **Deploy the backend** to Render (blueprint now points at the root
+   `Dockerfile`, context `.`), set `ALLOWED_ORIGIN=https://safi0071.github.io`,
+   then put the live URL in `environment.prod.ts`. 1h.
+4. **Figures** beyond E6: the support collapse, the metric divergence, the
    correction audit. 1–2h.
-7. **CI**: add `python -m pytest research/tests` and the backend tests. The
-   acceptance checks need the dataset (gitignored) — skip them in CI or commit a
-   sampled fixture. 1h.
-8. **Collaborator push test** — second account, trivial change, confirm Pages
+5. **CI**: add `pytest research/tests` and `pytest backend/tests`. CI is
+   frontend-only today. The acceptance checks need the dataset (gitignored) —
+   skip them in CI or commit a sampled fixture. 1h.
+6. **Collaborator push test** — second account, trivial change, confirm Pages
    redeploys. 10 min.
-9. **E7**, when the corpus arrives. Adapter exists but has never run on a real
-   file; test it against a synthetic fixture first.
+7. **E7**, when the corpus arrives. Adapter exists but has never run on a real
+   file; test it against a synthetic fixture first. Its `IsIP` was fixed on
+   2026-12-09 before it ever ran (deviation #13).
 
 ---
 
@@ -214,6 +238,28 @@ Status: **not yet sent as of 2026-12-08.** Expect one to two weeks to return.
 - `legacy_phiusiil` reproduces stored columns at 93–100% given the label; the
   residual is long URLs where the released `URL` column is itself truncated
   relative to what was measured. Worth one sentence in the paper, not a section.
+- **`IsIP` was computed on the whole URL string in
+  `rebuild.url_surface_features` until 2026-12-09**, making it 0 for all 608
+  IP-hosted PhiUSIIL URLs (every one phishing). Closed, with no effect on any
+  reported number: E5's `host_only_features` always used the host, and E7 — the
+  only consumer of `url_surface_features` — has never run. Full accounting in
+  `PREREGISTRATION.md` deviation #13.
+- PhiUSIIL's stored `IsDomainIP` column marks 30 phishing rows as IP-hosted
+  that are not: hostnames embedding an IP but resolving by DNS, e.g.
+  `64.47.167.72.host.secureserver.net`. Now **measured in E8** as a check row
+  (legit 100.0000%, phish 99.9703%) and recorded in deviation #14. Not
+  corrected in the data, since the study never uses the stored column — E2b and
+  E3 both use the canonical host-based definition. Worth a clause beside the
+  `legacy_phiusiil` sentence, not a section.
+- **The Angular app does not match the API.** It posts a feature vector and
+  calls `/sample`; the full-feature endpoint and `/sample` were deleted on
+  2026-12-09 (deviation #12). It was already broken against the URL-only
+  contract before that, so the deletion regressed nothing. Nothing in the
+  research depends on it; the demo needs the contract rewrite in section 6.
+- The deployment allows exactly one browser origin, from `ALLOWED_ORIGIN`,
+  defaulting to `http://localhost:4200`. Render's blueprint declares the
+  variable with `sync: false`, so it must be set in the dashboard or the Pages
+  frontend is blocked. Deliberate: the default fails closed rather than `"*"`.
 
 ---
 
