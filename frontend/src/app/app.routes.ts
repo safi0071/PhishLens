@@ -11,12 +11,14 @@ export const routes: Routes = [
     component: AuthPageComponent,
     canActivate: [guestGuard],
     data: { mode: 'login' },
+    title: 'Sign in · PhishLens',
   },
   {
     path: 'register',
     component: AuthPageComponent,
     canActivate: [guestGuard],
     data: { mode: 'register' },
+    title: 'Create account · PhishLens',
   },
   {
     path: 'scan',

@@ -24,8 +24,17 @@ export interface ScanLike {
   explanation?: string;
 }
 
+/** Serving-time facts about the URL's form, from the research service. */
+export interface ScanContext {
+  scheme_supplied?: boolean;
+  has_path?: boolean;
+  has_query?: boolean;
+  is_bare_homepage?: boolean;
+}
+
 /** `scan` from POST /api/scan: the research service's response, passed through. */
 export interface ScanResult extends ScanLike {
+  context?: ScanContext;
   safe_to_block?: boolean;
   features_used?: number;
   extraction_failure_reason?: string;

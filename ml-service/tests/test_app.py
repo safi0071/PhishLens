@@ -112,6 +112,34 @@ def test_predict_url_with_a_path_warns_instead_of_deciding(client, url):
     assert body["explanation"]
 
 
+@pytest.mark.parametrize("url", [
+    "www.google.com",
+    "google.com",
+    "www.paypa1-secure.com",
+    "  www.example.com  ",
+])
+def test_predict_scheme_less_url_warns_instead_of_deciding(client, url):
+    """No scheme: the extractor would guess http://, and that guess alone
+    decides the verdict (www.google.com scored 1.0 phishing). Withhold it."""
+    r = client.post("/predict", json={"url": url})
+    assert r.status_code == 200, r.json
+    body = r.json
+    assert body["result"] == "warning"
+    assert body["confidence"] == "none"
+    assert body["safe_to_block"] is False
+    assert body["context"]["scheme_supplied"] is False
+    assert "scheme" in body["explanation"]
+
+
+@pytest.mark.parametrize("url", ["https://www.google.com", "http://www.example.com"])
+def test_predict_url_with_a_scheme_still_gets_a_verdict(client, url):
+    r = client.post("/predict", json={"url": url})
+    assert r.status_code == 200, r.json
+    assert r.json["result"] in ("phishing", "legitimate")
+    assert r.json["confidence"] == "normal"
+    assert r.json["context"]["scheme_supplied"] is True
+
+
 def test_predict_without_a_url_is_a_400(client):
     assert client.post("/predict", json={}).status_code == 400
     assert client.post("/predict", json={"url": "   "}).status_code == 400

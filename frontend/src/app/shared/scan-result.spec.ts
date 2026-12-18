@@ -94,6 +94,23 @@ describe('ScanResultComponent — three-path rendering in the DOM', () => {
     expect(el.querySelector('.explanation')?.textContent).toBe(WARNING_EXPLANATION);
   });
 
+  // A warning carries a probability but no valid verdict. Whatever the number,
+  // the panel stays neutral: inferring a verdict from it is the failure this
+  // project documents.
+  for (const prob of [0, 0.0019, 0.5, 0.9981, 1, null]) {
+    it(`warning / none renders neutral regardless of probability (${prob})`, () => {
+      const el = render({ ...WARNING, phishing_probability: prob });
+      const p = panel(el);
+      expect(p.classList).toContain('tone-neutral');
+      expect(p.classList).not.toContain('tone-legitimate');
+      expect(p.classList).not.toContain('tone-phishing');
+      expect(el.querySelector('.unclassified-label')?.textContent?.trim()).toBe('Not classified');
+      expect(el.querySelector('.verdict-label')).toBeNull();
+      expect(el.querySelector('.probability')).toBeNull();
+      expect(el.textContent).not.toContain('%');
+    });
+  }
+
   it('a degraded (reduced-confidence) verdict also renders neutral', () => {
     const el = render({ ...PHISH, confidence: 'reduced', extraction_status: 'failed' });
     expect(panel(el).classList).toContain('tone-neutral');

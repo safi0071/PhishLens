@@ -57,6 +57,9 @@ def classify(url: str) -> Dict[str, Any]:
     bare verdict for input the training data cannot speak to."""
     st = _state()
     ctx = describe(url)
+    # describe() and extract() prepend "http://" to scheme-less input, so the
+    # context's `scheme` cannot tell "http://x" from "x". Record what was typed.
+    ctx["scheme_supplied"] = "://" in (url or "").strip()
     feats = extract(url)
     X = pd.DataFrame([feats], columns=FEATURE_NAMES)
 
@@ -85,6 +88,24 @@ def classify(url: str) -> Dict[str, Any]:
                 "no legitimate URLs of this shape, so the model cannot distinguish "
                 "a legitimate deep link from a phishing page. Treat this as "
                 "unclassified, not as a detection."
+            ),
+            safe_to_block=False,
+        )
+        return out
+
+    # PATH 3, scheme-less -- the model never sees a missing scheme; the extractor
+    # supplies "http://", and IsHTTPS=0 alone pushes a bare homepage to phishing
+    # (www.google.com scores 1.0, https://www.google.com 0.0019). The verdict
+    # would describe the extractor's guess, not the URL, so withhold it.
+    if not ctx["scheme_supplied"]:
+        out.update(
+            result="warning",
+            confidence="none",
+            explanation=(
+                "This URL has no scheme (http:// or https://). The scheme is one "
+                "of the model's strongest signals, and guessing it decides the "
+                "verdict, so none is given. Re-scan with the full URL, including "
+                "its scheme. Treat this as unclassified, not as a detection."
             ),
             safe_to_block=False,
         )
