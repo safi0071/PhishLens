@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Vitest browser-mode attachments and failure screenshots
+/.vitest
