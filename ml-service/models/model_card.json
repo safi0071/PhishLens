@@ -1,0 +1,36 @@
+{
+  "name": "phishlens-url-only",
+  "trained_at": "2026-12-08T23:17:41+0500",
+  "git_rev": "0947ef56f7c844a999a5e3a5398dbc77aac7a51a",
+  "python": "3.12.3",
+  "training_data": {
+    "file": "PhiUSIIL_Phishing_URL_Dataset.csv",
+    "rows": 235795,
+    "features": "recomputed by urlfeatures.extract(), NOT the stored columns",
+    "n_features": 19
+  },
+  "split": "registrable-domain-disjoint, 80/20, seed 0",
+  "metrics_on_held_out_phiusiil": {
+    "accuracy": 0.9920961941863949,
+    "balanced_accuracy": 0.9920411974899577,
+    "roc_auc": 0.998014580868707,
+    "pr_auc": 0.9957474664586168,
+    "phishing_precision": 0.9952081576324465,
+    "phishing_recall": 0.988689161398431,
+    "confusion_matrix": {
+      "phish_caught": 25961,
+      "phish_missed": 297,
+      "legit_flagged": 125,
+      "legit_ok": 27009
+    },
+    "legit_deep_links_in_test": 0,
+    "fpr_on_legit_deep_links": null,
+    "fpr_on_legit_homepages": 0.004606766418515516
+  },
+  "known_limitations": [
+    "Trained on PhiUSIIL, whose legitimate class is 100% bare https://www homepages. The model has never seen a legitimate deep link.",
+    "Held-out metrics on PhiUSIIL overstate real performance: the classes share almost no common support in URL surface form (0.62% of phishing rows match the legitimate template).",
+    "Content/webpage features are NOT used. URLSimilarityIndex, TLDLegitimateProb and URLCharProb are not computable at serving time.",
+    "Any URL with a path or query is outside the training distribution of the legitimate class; the API returns a warning, not a verdict."
+  ]
+}

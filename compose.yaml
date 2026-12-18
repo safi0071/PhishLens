@@ -1,0 +1,94 @@
+# PhishLens — multi-technology stack.
+#
+#   frontend (Angular)  :4200  ->  backend-php (Apache + PHP 8.3)  :8080
+#                                      |
+#                                      +-> ml-service (Flask)  internal only
+#
+# The research service is deliberately NOT published to the host: all public
+# traffic enters through the PHP tier. Bring the whole platform up with:
+#
+#   docker compose up -d --build
+
+name: phishlens
+
+services:
+  ml-service:
+    build:
+      context: .
+      dockerfile: ./ml-service/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-v1.0.0}
+    image: phishlens/ml-service:${APP_VERSION:-v1.0.0}
+    container_name: phishlens-ml
+    environment:
+      PHISHLENS_MODEL_DIR: /app/models
+      PORT: "5000"
+    expose:
+      - "5000"            # internal only, never published
+    networks:
+      - phishlens-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  backend-php:
+    build:
+      context: ./backend-php
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-v1.0.0}
+    image: phishlens/backend-php:${APP_VERSION:-v1.0.0}
+    container_name: phishlens-php
+    environment:
+      ML_SERVICE_URL: http://ml-service:5000
+      ML_TIMEOUT: "${ML_TIMEOUT:-10}"
+      ALLOWED_ORIGIN: "${ALLOWED_ORIGIN:-http://localhost:4200}"
+      DB_PATH: /var/www/html/storage/phishlens.sqlite
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_VERSION: ${APP_VERSION:-v1.0.0}
+    ports:
+      - "${PHP_PORT:-8080}:80"
+    volumes:
+      - php-storage:/var/www/html/storage
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    networks:
+      - phishlens-net
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-v1.0.0}
+        API_BASE_URL: ${API_BASE_URL:-http://localhost:8080}
+    image: phishlens/frontend:${APP_VERSION:-v1.0.0}
+    container_name: phishlens-frontend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      - backend-php
+    networks:
+      - phishlens-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+networks:
+  phishlens-net:
+    driver: bridge
+    name: phishlens-net
+
+volumes:
+  php-storage:
+    name: phishlens-php-storage

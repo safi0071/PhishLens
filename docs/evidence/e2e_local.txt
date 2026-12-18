@@ -1,0 +1,32 @@
+== 1. service reachability ==
+  PASS  php tier responds
+  PASS  frontend serves the SPA
+  PASS  php health is ok
+  PASS  research service reachable through php
+== 2. CORS integration ==
+  PASS  preflight allows the Angular origin
+== 3. user registration and session flow ==
+  PASS  registration returns a bearer token
+  PASS  duplicate registration is rejected
+  PASS  login succeeds
+  PASS  login with a wrong password fails
+  PASS  authenticated identity resolves
+  PASS  unauthenticated scan is refused
+== 4. research inference flow (php -> ml-service -> php) ==
+  PASS  bare homepage returns an in-distribution verdict
+  PASS  legitimate deep link returns a warning, not a verdict
+  PASS  warning carries no confidence
+  PASS  warning is never auto-blockable
+  PASS  empty url is rejected by the API
+== 5. catalogue / record management ==
+  PASS  catalogue lists both submissions
+  PASS  catalogue detail is retrievable
+  PASS  aggregate statistics are computed
+  PASS  another user's record is not readable
+== 6. session revocation ==
+  PASS  revoked token is rejected
+
+================ E2E SUMMARY ================
+  passed: 21    failed: 0
+=============================================
+E2E gate PASSED — deployment unblocked.

@@ -1,0 +1,9 @@
+{
+    "service": "phishlens-backend-php",
+    "status": "ok",
+    "database": "ok",
+    "research_service": {
+        "ok": true,
+        "detail": "reachable"
+    }
+}

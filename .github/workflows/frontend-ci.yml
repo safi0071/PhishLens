@@ -1,0 +1,63 @@
+# Pipeline 2 of 3 — Angular frontend, independent.
+#
+# Path-filtered so it runs ONLY on frontend changes. Nothing here can affect
+# the reported status of the PHP backend pipeline.
+name: frontend-ci
+
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  angular:
+    name: Node ${{ matrix.node }} — lint, unit tests, production build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.x']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit -p tsconfig.json
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Unit tests (headless)
+        run: npm test -- --watch=false --browsers=ChromeHeadless --no-progress
+
+      - name: Production build
+        run: npm run build -- --configuration production
+
+      - name: Archive production bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7

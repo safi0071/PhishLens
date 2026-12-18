@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "pretest": "node scripts/warm-test-browser.mjs",
+    "test": "ng test",
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -29,9 +31,14 @@
     "@angular/compiler-cli": "^22.2.0",
     "@types/express": "^5.0.1",
     "@types/node": "^22.12.0",
+    "@vitest/browser-webdriverio": "^5.0.0",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^9.39.5",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.0.0",
+    "webdriverio": "^9.33.1"
   }
 }
