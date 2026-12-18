@@ -1,0 +1,89 @@
+---
+# Idempotent installation and verification of a standard diagnostic toolset
+# across every running PhishLens container, in a single execution.
+#
+#   ansible-galaxy collection install -r requirements.yml
+#   ansible-playbook install_monitoring.yml
+#
+# Idempotency: re-running reports ok=N changed=0. The install tasks are
+# declarative (state: present) and every verification task is marked
+# changed_when: false, so verification never reports a false change.
+
+- name: Install and verify diagnostic tooling across all PhishLens containers
+  hosts: phishlens
+  gather_facts: false          # containers are minimal; facts are not needed
+  vars:
+    diagnostic_packages:
+      - htop
+      - curl
+      - net-tools
+
+  tasks:
+    - name: Identify the base distribution
+      ansible.builtin.raw: |
+        if   [ -f /etc/alpine-release ]; then echo alpine
+        elif [ -f /etc/debian_version ]; then echo debian
+        else echo unknown; fi
+      register: distro_probe
+      changed_when: false
+
+    - name: Record the distribution as a fact
+      ansible.builtin.set_fact:
+        container_distro: "{{ distro_probe.stdout | trim }}"
+
+    - name: Report what was detected
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} is {{ container_distro }}"
+
+    # ---------------------------------------------------------------- Debian
+    - name: Refresh the apt cache when it is stale
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600       # makes re-runs report no change
+      when: container_distro == 'debian'
+
+    - name: Install diagnostic packages (Debian)
+      ansible.builtin.apt:
+        name: "{{ diagnostic_packages }}"
+        state: present
+      when: container_distro == 'debian'
+
+    # ---------------------------------------------------------------- Alpine
+    # nginx:alpine ships no Python, so the apk module is unavailable and the
+    # raw module is used. `apk add` is itself idempotent; changed_when inspects
+    # the output so a no-op re-run is reported honestly.
+    - name: Install diagnostic packages (Alpine)
+      ansible.builtin.raw: "apk add --no-cache {{ diagnostic_packages | join(' ') }}"
+      register: apk_result
+      when: container_distro == 'alpine'
+      changed_when: >
+        apk_result.stdout is defined and
+        'Installing' in apk_result.stdout
+
+    # ----------------------------------------------------------- verification
+    - name: Verify every diagnostic binary is present and executable
+      ansible.builtin.raw: "command -v {{ item }}"
+      register: verify_binaries
+      changed_when: false
+      failed_when: verify_binaries.rc != 0
+      loop: "{{ diagnostic_packages }}"
+
+    - name: Capture the installed htop version
+      ansible.builtin.raw: "htop --version 2>&1 | head -1"
+      register: htop_version
+      changed_when: false
+
+    - name: Confirm the toolset is usable
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} ({{ container_distro }}):
+          {{ htop_version.stdout | trim }} —
+          all of {{ diagnostic_packages | join(', ') }} verified
+
+  post_tasks:
+    - name: Summarise
+      ansible.builtin.debug:
+        msg: >-
+          Diagnostic toolset present on {{ ansible_play_hosts | length }}
+          container(s): {{ ansible_play_hosts | join(', ') }}
+      run_once: true

@@ -1,0 +1,8 @@
+vendor/
+var/
+storage/*.sqlite
+tests/
+.phpunit.cache/
+.git/
+.env
+*.md

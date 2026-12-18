@@ -1,27 +1,19 @@
-# The build context is the whole repository (render.yaml: dockerContext: .).
-# Without this, the daemon receives the virtualenv, the 240 MB dataset, the
-# Angular build tree and the research outputs, none of which the image uses.
 .venv/
-**/__pycache__/
-*.py[cod]
+venv/
+node_modules/
+data/
 .git/
 .github/
-.pytest_cache/
-
-# Dataset and research artefacts: training happens offline, not in the image.
-data/
-research/data/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+frontend/dist/
+frontend/.angular/
+backend-php/vendor/
+backend-php/storage/*.sqlite
 research/results/
 research/figures/
 research/manifests/
-research/paper/
-research/experiments/
-research/tests/
-
-# Frontend: deployed to GitHub Pages, not served by this API.
-frontend/
-reports/
-
-*.md
-Makefile
-render.yaml
+paper/
+*.zip
+.env
