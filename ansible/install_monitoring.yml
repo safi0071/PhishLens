@@ -5,18 +5,33 @@
 #   ansible-galaxy collection install -r requirements.yml
 #   ansible-playbook install_monitoring.yml
 #
-# Idempotency: re-running reports ok=N changed=0. The install tasks are
-# declarative (state: present) and every verification task is marked
-# changed_when: false, so verification never reports a false change.
+# WHY EVERY TASK USES `raw`
+# -------------------------
+# Ansible's package modules are Python programs that must execute *inside* the
+# target. Application containers are minimal and cannot be assumed to have a
+# Python interpreter:
+#
+#   phishlens-php       php:8.3-apache     — no Python at all
+#   phishlens-ml        python:3.12-slim   — Python at /usr/local/bin, not /usr/bin
+#   phishlens-frontend  nginx:1.27-alpine  — no Python at all
+#
+# Installing Python into a production image so a config tool can reach it would
+# be the wrong trade. `raw` runs a shell command over Docker's exec API and
+# needs no interpreter, so the images stay as they are.
+#
+# IDEMPOTENCY
+# -----------
+# The toolset is probed first. Installation is skipped entirely when the
+# binaries are already present, so a second run reports changed=0.
 
 - name: Install and verify diagnostic tooling across all PhishLens containers
   hosts: phishlens
-  gather_facts: false          # containers are minimal; facts are not needed
+  gather_facts: false
   vars:
-    diagnostic_packages:
-      - htop
-      - curl
-      - net-tools
+    # Package name -> the binary that proves it installed. These differ:
+    # `net-tools` ships netstat and ifconfig, and no binary called net-tools.
+    diagnostic_packages: [htop, curl, net-tools]
+    diagnostic_binaries: [htop, curl, netstat]
 
   tasks:
     - name: Identify the base distribution
@@ -31,42 +46,47 @@
       ansible.builtin.set_fact:
         container_distro: "{{ distro_probe.stdout | trim }}"
 
-    - name: Report what was detected
-      ansible.builtin.debug:
-        msg: "{{ inventory_hostname }} is {{ container_distro }}"
+    - name: Fail early on an unsupported base image
+      ansible.builtin.fail:
+        msg: "{{ inventory_hostname }}: unsupported base image"
+      when: container_distro not in ['debian', 'alpine']
 
-    # ---------------------------------------------------------------- Debian
-    - name: Refresh the apt cache when it is stale
-      ansible.builtin.apt:
-        update_cache: true
-        cache_valid_time: 3600       # makes re-runs report no change
-      when: container_distro == 'debian'
+    - name: Probe whether the toolset is already present
+      ansible.builtin.raw: "command -v {{ diagnostic_binaries | join(' ') }} >/dev/null 2>&1 && echo present || echo missing"
+      register: toolset_probe
+      changed_when: false
 
+    - name: Record whether installation is needed
+      ansible.builtin.set_fact:
+        toolset_present: "{{ 'present' in toolset_probe.stdout }}"
+
+    # ---------------------------------------------------------------- install
     - name: Install diagnostic packages (Debian)
-      ansible.builtin.apt:
-        name: "{{ diagnostic_packages }}"
-        state: present
-      when: container_distro == 'debian'
+      ansible.builtin.raw: >-
+        export DEBIAN_FRONTEND=noninteractive;
+        apt-get update -qq &&
+        apt-get install -y --no-install-recommends {{ diagnostic_packages | join(' ') }}
+      register: apt_install
+      when:
+        - container_distro == 'debian'
+        - not toolset_present
+      changed_when: apt_install is not skipped
 
-    # ---------------------------------------------------------------- Alpine
-    # nginx:alpine ships no Python, so the apk module is unavailable and the
-    # raw module is used. `apk add` is itself idempotent; changed_when inspects
-    # the output so a no-op re-run is reported honestly.
     - name: Install diagnostic packages (Alpine)
       ansible.builtin.raw: "apk add --no-cache {{ diagnostic_packages | join(' ') }}"
-      register: apk_result
-      when: container_distro == 'alpine'
-      changed_when: >
-        apk_result.stdout is defined and
-        'Installing' in apk_result.stdout
+      register: apk_install
+      when:
+        - container_distro == 'alpine'
+        - not toolset_present
+      changed_when: apk_install is not skipped
 
     # ----------------------------------------------------------- verification
-    - name: Verify every diagnostic binary is present and executable
+    - name: Verify each diagnostic binary is present and executable
       ansible.builtin.raw: "command -v {{ item }}"
       register: verify_binaries
       changed_when: false
       failed_when: verify_binaries.rc != 0
-      loop: "{{ diagnostic_packages }}"
+      loop: "{{ diagnostic_binaries }}"
 
     - name: Capture the installed htop version
       ansible.builtin.raw: "htop --version 2>&1 | head -1"
@@ -78,12 +98,12 @@
         msg: >-
           {{ inventory_hostname }} ({{ container_distro }}):
           {{ htop_version.stdout | trim }} —
-          all of {{ diagnostic_packages | join(', ') }} verified
+          verified {{ diagnostic_binaries | join(', ') }}
 
   post_tasks:
     - name: Summarise
       ansible.builtin.debug:
         msg: >-
-          Diagnostic toolset present on {{ ansible_play_hosts | length }}
+          Diagnostic toolset verified on {{ ansible_play_hosts | length }}
           container(s): {{ ansible_play_hosts | join(', ') }}
       run_once: true
