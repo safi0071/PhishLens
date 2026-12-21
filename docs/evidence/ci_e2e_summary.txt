@@ -1,0 +1,11 @@
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3152325Z   PASS  revoked token is rejected
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3152596Z 
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3152723Z ================ E2E SUMMARY ================
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3153067Z   passed: 21    failed: 0
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3153316Z =============================================
+Docker Compose full-stack E2E gate	Integration and E2E assertions	2026-12-21T19:27:27.3153813Z E2E gate PASSED — deployment unblocked.
+Docker Compose full-stack E2E gate	Verify the research service is NOT publicly exposed	﻿2026-12-21T19:27:27.3193777Z ##[group]Run if curl -fsS --max-time 5 http://localhost:5000/health 2>/dev/null; then
+Docker Compose full-stack E2E gate	Verify the research service is NOT publicly exposed	2026-12-21T19:27:27.3194601Z [36;1mif curl -fsS --max-time 5 http://localhost:5000/health 2>/dev/null; then[0m
+Docker Compose full-stack E2E gate	Verify the research service is NOT publicly exposed	2026-12-21T19:27:27.3195290Z [36;1m  echo "FAIL: ml-service is reachable from the host; it must stay internal"[0m
+Docker Compose full-stack E2E gate	Verify the research service is NOT publicly exposed	2026-12-21T19:27:27.3195800Z [36;1m  exit 1[0m
+Docker Compose full-stack E2E gate	Verify the research service is NOT publicly exposed	2026-12-21T19:27:27.3196075Z [36;1mfi[0m
