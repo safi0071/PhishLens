@@ -4,7 +4,7 @@ Train the served model on RECOMPUTED URL features and save it with provenance.
 Run:
     python3 research/train_and_save.py data/PhiUSIIL_Phishing_URL_Dataset.csv
 
-Writes backend/models/url_only.joblib plus a model card. The model is trained on
+Writes ml-service/models/url_only.joblib plus a model card. The model is trained on
 features from urlfeatures.extract(), the same function the backend calls at
 request time, so train/serve skew is impossible by construction.
 
@@ -129,6 +129,6 @@ def main(csv_path: str, out_dir: str):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
-    ap.add_argument("--out", default="backend/models")
+    ap.add_argument("--out", default="ml-service/models")
     a = ap.parse_args()
     main(a.csv, a.out)

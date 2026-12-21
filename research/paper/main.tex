@@ -16,7 +16,9 @@
 
 %% Lightweight \todo so the scaffold builds without the todonotes package.
 %% Swap for \usepackage{todonotes} if margin notes are preferred.
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} \textit{#1}\textbf{]}}}
+\newif\ifdraftmode
+\draftmodetrue
+\newcommand{\todo}[1]{\ifdraftmode\textcolor{red}{\textbf{[TODO:} \textit{#1}\textbf{]}}\fi}
 
 \begin{document}
 
@@ -69,7 +71,10 @@ before in public repositories and preprints. The contribution is the overlap
 measurement, the sufficiency audit, and the non-repairability conclusion.}
 
 \section{Dataset and Verified Artifacts}
-\todo{Report provenance and integrity, then argue from Table~\ref{tab:e2} that
+The dataset is the UCI release (id 967): 235{,}795 rows and 56 columns, of
+which 134{,}850 are legitimate and 100{,}945 are phishing, with no null values.
+It contains 425 duplicate URL strings, none with conflicting labels. Separately, 808 rows share an identical feature vector over the 50 numeric columns (every column except \texttt{FILENAME}, \texttt{URL}, \texttt{Domain}, \texttt{TLD}, \texttt{Title} and \texttt{label}), none with conflicting labels. Text columns are excluded because the model never sees the URL string.
+\todo{Argue from Table~\ref{tab:e2} that
 at least three artifacts are each independently sufficient, so no single
 feature removal can work.}
 
@@ -103,9 +108,79 @@ barely moves across the restriction sequence while ROC-AUC and PR-AUC collapse.}
 \input{tables/e6_figure}
 
 \section{External Validation}
-\todo{Report the transfer result, with false-positive rate given separately for
-legitimate homepages and legitimate deep links. If no external corpus was
-present, say the experiment was skipped and substitute no estimate.}
+An external transfer experiment (E7) was specified but not executed. It was to
+train the URL-only model on PhiUSIIL and report the false-positive rate
+separately for legitimate homepages and legitimate deep links on an independent
+corpus, PILU-60K, which separates index URLs from login URLs. The access request
+was never answered, so no external corpus was available, the experiment was
+skipped, and this paper substitutes no estimate for it.
+
+One fact holds regardless. PhiUSIIL's held-out partition contains zero
+legitimate deep links, so the deployment false-positive rate is not merely
+unmeasured but unmeasurable within the dataset. The training script records
+this directly: \texttt{legit\_deep\_links\_in\_test} is 0 and
+\texttt{fpr\_on\_legit\_deep\_links} is null.
+
+\section{System Architecture, DevOps Pipeline and Reproducibility}
+
+\subsection{Multi-technology architecture}
+The demonstrator is three tiers in three technologies: an Angular frontend, a
+PHP~8.3 service that owns authentication, sessions, the scan catalogue and
+request orchestration, and a Python research microservice that serves the
+URL-only model. The research tier publishes no port; \texttt{compose.yaml}
+declares it with \texttt{expose} only, so it is reachable solely over the
+internal bridge network, and every public request enters through the PHP tier.
+The boundary is enforced rather than nominal: the integration pipeline
+requests port~5000 from the host and fails if anything answers.
+
+The research image is built from the repository root and copies the single
+canonical extractor, \texttt{research/phishlens\_audit/urlfeatures.py}, into its
+package path. It does not vendor a second copy. Two copies would drift, and
+drift between the extractor used in training and the one used in serving is
+precisely the train/serve skew this paper documents.
+
+\subsection{Containerisation and orchestration}
+Three images are built, each tagged with a semantic version (\texttt{v1.0.0})
+and \texttt{latest}, and run on a custom bridge network, \texttt{phishlens-net}.
+Configuration comes from a \texttt{.env} file, and one command,
+\texttt{docker compose up -d --build}, brings the stack up. The measured
+resident set of the research container is 263\,MiB with one gunicorn worker,
+which is why it runs one worker and four threads rather than two workers.
+
+\subsection{Dependency pinning}
+\texttt{scikit-learn} is pinned to \texttt{==1.7.0}, the version that produced
+the model. With an unpinned constraint the build resolved to 1.10.0, under which
+the model failed to deserialise (\texttt{\_\_cinit\_\_() takes exactly 4
+positional arguments (3 given)}). The service reported itself unhealthy rather
+than serving wrong predictions.
+
+\subsection{Continuous integration}
+Two path-filtered pipelines, one for the PHP backend and one for the Angular
+frontend, run independently, so a failure in one cannot mark the other. A
+combined gate brings the entire stack up with one command, runs 21
+end-to-end assertions across the user, catalogue and inference flows, and
+asserts that the research service is not reachable from the host. The
+deployment job is blocked by \texttt{needs: e2e}.
+
+\subsection{Configuration management}
+Ansible reaches the containers through Docker's exec API rather than SSH, so no
+image runs an SSH daemon. Every task uses the \texttt{raw} module because these
+images have no usable Python interpreter: \texttt{php:8.3-apache} has none,
+\texttt{python:3.12-slim} keeps it outside \texttt{/usr/bin}, and the Alpine
+frontend has none. Installing Python into a production image so that a
+configuration tool could reach it would have been the wrong trade. The playbook
+probes for the toolset before installing, so a second run reports
+\texttt{changed=0}; the recorded first run changed one task per container and
+the second changed none.
+
+\subsection{Reproducibility}
+The hypotheses were pre-registered before any experiment ran, and every
+deviation is logged with its date and reason. One expected finding, that every
+published correction would leave accuracy above 99\%, was falsified by the
+measurements and is revised in the text. Row-index manifests are released for
+every subset. All figures are generated directly from the committed results
+files with no manually entered values. All features are recomputed by one
+extractor shared between the experiments and the deployed service.
 
 \section{Threats to Validity}
 \todo{State that the artifacts were previously documented, that descriptors are

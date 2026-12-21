@@ -1,0 +1,63 @@
+
+PLAY [Install and verify diagnostic tooling across all PhishLens containers] ***
+
+TASK [Identify the base distribution] ******************************************
+ok: [phishlens-php]
+ok: [phishlens-ml]
+ok: [phishlens-frontend]
+
+TASK [Record the distribution as a fact] ***************************************
+ok: [phishlens-php]
+ok: [phishlens-ml]
+ok: [phishlens-frontend]
+
+TASK [Probe whether the toolset is already present] ****************************
+ok: [phishlens-php]
+ok: [phishlens-ml]
+ok: [phishlens-frontend]
+
+TASK [Record whether installation is needed] ***********************************
+ok: [phishlens-php]
+ok: [phishlens-ml]
+ok: [phishlens-frontend]
+
+TASK [Install diagnostic packages (Debian)] ************************************
+changed: [phishlens-php]
+changed: [phishlens-ml]
+
+TASK [Install diagnostic packages (Alpine)] ************************************
+changed: [phishlens-frontend]
+
+TASK [Verify each diagnostic binary is present and executable] *****************
+ok: [phishlens-php] => (item=htop)
+ok: [phishlens-ml] => (item=htop)
+ok: [phishlens-frontend] => (item=htop)
+ok: [phishlens-php] => (item=curl)
+ok: [phishlens-ml] => (item=curl)
+ok: [phishlens-frontend] => (item=curl)
+ok: [phishlens-php] => (item=netstat)
+ok: [phishlens-ml] => (item=netstat)
+ok: [phishlens-frontend] => (item=netstat)
+
+TASK [Capture the installed htop version] **************************************
+ok: [phishlens-php]
+ok: [phishlens-ml]
+ok: [phishlens-frontend]
+
+TASK [Confirm the toolset is usable] *******************************************
+ok: [phishlens-php] => 
+  msg: 'phishlens-php (debian): htop 3.4.1 — verified htop, curl, netstat'
+ok: [phishlens-ml] => 
+  msg: 'phishlens-ml (debian): htop 3.4.1 — verified htop, curl, netstat'
+ok: [phishlens-frontend] => 
+  msg: 'phishlens-frontend (alpine): htop 3.3.0 — verified htop, curl, netstat'
+
+TASK [Summarise] ***************************************************************
+ok: [phishlens-php] => 
+  msg: 'Diagnostic toolset verified on 3 container(s): phishlens-php, phishlens-ml, phishlens-frontend'
+
+PLAY RECAP *********************************************************************
+phishlens-frontend         : ok=8    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+phishlens-ml               : ok=8    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+phishlens-php              : ok=9    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+

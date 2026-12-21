@@ -33,7 +33,7 @@ from phishlens_audit.urlfeatures import extract, describe, FEATURE_NAMES
 log = logging.getLogger(__name__)
 bp = Blueprint("predict", __name__)
 
-MODEL_DIR = os.environ.get("PHISHLENS_MODEL_DIR", "backend/models")
+MODEL_DIR = os.environ.get("PHISHLENS_MODEL_DIR", "ml-service/models")
 _STATE: Dict[str, Any] = {}
 
 

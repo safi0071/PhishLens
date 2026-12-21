@@ -1,4 +1,4 @@
-"""Backend tests for the URL-only prediction service.
+"""ml-service tests for the URL-only prediction service.
 
 One model is served, so there is one set of response paths. The audit in
 research/ is what these tests encode:
@@ -162,7 +162,7 @@ def test_blueprint_owns_every_route_that_predicts(client):
 
 def test_one_extractor_is_importable_and_it_is_the_research_one():
     """predict.py must use research/phishlens_audit/urlfeatures.py, and the old
-    backend/urlfeatures.py copy must be gone: two same-named extractors is how
+    ml-service/urlfeatures.py copy must be gone: two same-named extractors is how
     serving silently diverges from training."""
     import predict as predict_module
     from phishlens_audit import urlfeatures as canonical
