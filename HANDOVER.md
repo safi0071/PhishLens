@@ -18,7 +18,7 @@ The full stack builds and runs. `bash tests/e2e/run_e2e.sh` reports
 | `ml-service/` | Flask + gunicorn, internal only (never published). Model loads, `/health` returns 200 |
 | `frontend/` | Builds and serves, but still on the OLD contract — see §3 |
 | `compose.yaml` | 3 services, `phishlens-net` bridge, semantic tags, healthchecks, volume |
-| `.github/workflows/` | `backend-ci.yml`, `frontend-ci.yml` (path-filtered, isolated), `integration-e2e.yml` (compose up + 20 assertions + `deploy-gate` with `needs: e2e`) |
+| `.github/workflows/` | `backend-ci.yml`, `frontend-ci.yml` (path-filtered, isolated), `integration-e2e.yml` (compose up + 21 assertions + `deploy-gate` with `needs: e2e`) |
 | `ansible/` | `inventory.ini` + idempotent `install_monitoring.yml`, written but NOT yet run |
 | `research/` | E1–E8, 56 tests, audit package. Untouched by the restructure |
 | `dataset/` | Full CSV + 5k stratified sample + data dictionary |
@@ -100,7 +100,7 @@ Then rebuild and re-verify the stack:
 
 ```bash
 docker compose up -d --build frontend
-bash tests/e2e/run_e2e.sh      # must still be 20/20
+bash tests/e2e/run_e2e.sh      # must still be 21/21
 ```
 
 ## 4. Priority 2 — smaller items
@@ -121,7 +121,7 @@ bash tests/e2e/run_e2e.sh      # must still be 20/20
 1. Never change an expected value in `research/tests/test_regression.py` to make
    a test pass. A failing test means a finding changed — record it as a
    deviation in `research/PREREGISTRATION.md`.
-2. `tests/e2e/run_e2e.sh` must stay at 20/20 after every change.
+2. `tests/e2e/run_e2e.sh` must stay at 21/21 after every change.
 3. Port 5000 is never published. `integration-e2e.yml` asserts it is not
    reachable from the host.
 4. One extractor only: `research/phishlens_audit/urlfeatures.py`.

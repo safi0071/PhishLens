@@ -96,7 +96,7 @@ bash tests/e2e/wait_for_stack.sh
 bash tests/e2e/run_e2e.sh
 ```
 
-All 20 assertions must pass. Then:
+All 21 assertions must pass. Then:
 
 ```bash
 cd ansible && ansible-galaxy collection install -r requirements.yml

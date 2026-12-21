@@ -332,7 +332,7 @@ Add the section Module 5 requires. In Overleaf, before Threats to Validity:
 
 \subsection{Continuous Integration}
 % Two path-filtered independent pipelines plus a combined gate. The gate brings
-% the whole stack up and runs 20 assertions; deploy is blocked by needs: e2e.
+% the whole stack up and runs 21 assertions; deploy is blocked by needs: e2e.
 % It also asserts the research service is NOT reachable from the host.
 
 \subsection{Cloud Deployment}

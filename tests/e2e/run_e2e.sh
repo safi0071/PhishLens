@@ -23,9 +23,11 @@ check "research service reachable through php" \
       "$(curl -s "$PHP/api/health" | jqf "['research_service']['ok']")" "True"
 
 echo "== 2. CORS integration =="
-CORS=$(curl -s -D- -o /dev/null -X OPTIONS "$PHP/api/scan" -H 'Origin: http://localhost:4200' \
+# Use the configured frontend origin, not a hardcoded one: the API matches
+# ALLOWED_ORIGIN exactly, so this assertion must follow the deployment.
+CORS=$(curl -s -D- -o /dev/null -X OPTIONS "$PHP/api/scan" -H "Origin: $FRONTEND" \
        | tr -d '\r' | awk -F': ' '/[Aa]ccess-[Cc]ontrol-[Aa]llow-[Oo]rigin/{print $2}')
-check "preflight allows the Angular origin" "$CORS" "http://localhost:4200"
+check "preflight allows the Angular origin" "$CORS" "$FRONTEND"
 
 echo "== 3. user registration and session flow =="
 REG=$(curl -s -X POST "$PHP/api/auth/register" -H 'Content-Type: application/json' \
