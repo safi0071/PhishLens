@@ -16,7 +16,7 @@ are **not yours** — Safi does those. Everything else below is.
    project a confident number turned out wrong, and each time it was caught by
    reading the actual file.
 2. Never change an expected value in `research/tests/test_regression.py`.
-3. `bash tests/e2e/run_e2e.sh` must stay at **20/20** after any change.
+3. `bash tests/e2e/run_e2e.sh` must stay at **21/21** after any change.
 4. `scikit-learn` stays pinned at `==1.7.0`. Unpinned it resolves to 1.10.0 and
    the model fails to deserialise with
    `__cinit__() takes exactly 4 positional arguments (3 given)`.
