@@ -78,19 +78,19 @@ feature groups, and the preprocessing rationale. **`label` 1 = legitimate,
 ```
                  ┌──────────────────────────────────────────────────┐
   Browser  ───▶  │  frontend        Angular + nginx        :4200    │
-                 │                  (published)                      │
+                 │                  (published)                     │
                  └───────────────────────┬──────────────────────────┘
                                          │ REST + CORS + Bearer token
                  ┌───────────────────────▼──────────────────────────┐
                  │  backend-php     PHP 8.3 + Apache       :8080    │
-                 │                  (published)                      │
-                 │  auth · sessions · scan catalogue · orchestration │
+                 │                  (published)                     │
+                 │  auth · sessions · scan catalogue · orchestration│
                  └───────────────────────┬──────────────────────────┘
                                          │ internal HTTP, bridge network
                  ┌───────────────────────▼──────────────────────────┐
                  │  ml-service      Flask + gunicorn       :5000    │
-                 │                  (NOT published)                  │
-                 │  research model · URL feature extraction          │
+                 │                  (NOT published)                 │
+                 │  research model · URL feature extraction         │
                  └──────────────────────────────────────────────────┘
                         docker network: phishlens-net (bridge)
 ```
