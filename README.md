@@ -140,7 +140,7 @@ docker compose ps
 
 ```bash
 bash tests/e2e/wait_for_stack.sh
-bash tests/e2e/run_e2e.sh        # 20 assertions
+bash tests/e2e/run_e2e.sh        # 21 assertions
 ```
 
 ### Environment variables
@@ -180,7 +180,7 @@ Three workflows, two independent and one combined.
 |---|---|---|
 | [`backend-ci.yml`](.github/workflows/backend-ci.yml) | `backend-php/**` only | Composer install, `php -l`, PHPStan level 6, PHPUnit, boot smoke test, artifact upload. Matrix: PHP 8.2 and 8.3 |
 | [`frontend-ci.yml`](.github/workflows/frontend-ci.yml) | `frontend/**` only | `npm ci`, `tsc --noEmit`, lint, headless unit tests, production build, bundle upload |
-| [`integration-e2e.yml`](.github/workflows/integration-e2e.yml) | push/PR to `main`, `develop` | `docker compose up -d --build`, waits for health, runs 20 E2E assertions, asserts the research service is **not** host-reachable, tears down |
+| [`integration-e2e.yml`](.github/workflows/integration-e2e.yml) | push/PR to `main`, `develop` | `docker compose up -d --build`, waits for health, runs 21 E2E assertions, asserts the research service is **not** host-reachable, tears down |
 
 ### Strict failure isolation
 `backend-ci.yml` and `frontend-ci.yml` are path-filtered to disjoint

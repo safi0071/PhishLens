@@ -1,14 +1,14 @@
-"""Import and working-directory setup for the backend tests.
+"""Import and working-directory setup for the ml-service tests.
 
 Three paths have to be importable:
-  backend/   -> app, predict, urlfeatures
+  ml-service/ -> app, predict, urlfeatures
   research/  -> phishlens_audit.urlfeatures, which predict.py prefers
-  repo root  -> backend.predict, for the "backend.app:app" launch style
+  repo root  -> the working directory the model-dir default is relative to
 
 The working directory matters too. predict.py resolves its model directory from
-PHISHLENS_MODEL_DIR, whose default ("backend/models") is relative, so it only
+PHISHLENS_MODEL_DIR, whose default ("ml-service/models") is relative, so it only
 names the right directory when the process runs from the repository root. The
-chdir below makes `pytest backend/tests` behave the same from any directory
+chdir below makes `pytest ml-service/tests` behave the same from any directory
 while still exercising that default rather than papering over it with an
 absolute override.
 """

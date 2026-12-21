@@ -1,7 +1,14 @@
 """Train/serve parity and serving-path tests. These catch the failure mode where
 a deployed model returns confident nonsense."""
 import math
+import os
+import sys
 import pytest
+
+_ML = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))), "ml-service")
+if _ML not in sys.path:
+    sys.path.insert(0, _ML)
 
 try:
     from phishlens_audit.urlfeatures import extract, extract_frame, describe, FEATURE_NAMES
@@ -64,13 +71,10 @@ def client():
     pytest.importorskip("flask")
     import os
     from flask import Flask
-    mdir = os.environ.get("PHISHLENS_MODEL_DIR", "backend/models")
+    mdir = os.environ.get("PHISHLENS_MODEL_DIR", "ml-service/models")
     if not os.path.exists(os.path.join(mdir, "url_only.joblib")):
         pytest.skip("no trained model; run train_and_save.py first")
-    try:
-        from predict import bp
-    except ImportError:
-        from backend.predict import bp
+    from predict import bp
     app = Flask(__name__)
     app.register_blueprint(bp)
     return app.test_client()
@@ -90,10 +94,7 @@ def test_bare_homepage_returns_verdict(client):
 
 
 def test_degraded_path_never_blocks(client):
-    try:
-        from predict import classify_degraded
-    except ImportError:
-        from backend.predict import classify_degraded
+    from predict import classify_degraded
     out = classify_degraded("https://www.example.com", "timeout")
     assert out["extraction_status"] == "failed"
     assert out["confidence"] == "reduced"

@@ -73,7 +73,7 @@ measurement, the sufficiency audit, and the non-repairability conclusion.}
 \section{Dataset and Verified Artifacts}
 The dataset is the UCI release (id 967): 235{,}795 rows and 56 columns, of
 which 134{,}850 are legitimate and 100{,}945 are phishing, with no null values.
-It contains 425 duplicate URLs and no URL carries conflicting labels.
+It contains 425 duplicate URL strings, none with conflicting labels. Separately, 808 rows share an identical feature vector over the 50 numeric columns (every column except \texttt{FILENAME}, \texttt{URL}, \texttt{Domain}, \texttt{TLD}, \texttt{Title} and \texttt{label}), none with conflicting labels. Text columns are excluded because the model never sees the URL string.
 \todo{Argue from Table~\ref{tab:e2} that
 at least three artifacts are each independently sufficient, so no single
 feature removal can work.}

@@ -36,12 +36,8 @@ _RESEARCH = Path(__file__).resolve().parents[1] / "research"
 if _RESEARCH.is_dir() and str(_RESEARCH) not in sys.path:
     sys.path.append(str(_RESEARCH))
 
-# Tolerant of both launch styles: "app:app" with backend/ on the path, and
-# "backend.app:app" from the repository root, which the Dockerfile's CMD uses.
-try:
-    from predict import bp as predict_bp
-except ImportError:  # pragma: no cover - depends on how the app is launched
-    from backend.predict import bp as predict_bp
+# "app:app" with ml-service/ on the path, which the Dockerfile's CMD uses.
+from predict import bp as predict_bp
 
 app = Flask(__name__)
 # Browser clients are cross-origin: the Angular dev server and GitHub Pages are
