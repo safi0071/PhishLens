@@ -336,7 +336,7 @@ semester-research-devops/
 ├── dataset/              Dataset, sample, data dictionary, preprocessing
 ├── research/             Experiments E1–E8, audit package, 71 tests
 ├── ansible/              inventory.ini + install_monitoring.yml
-├── tests/e2e/            Stack wait + 20 E2E assertions
+├── tests/e2e/            Stack wait + 21 E2E assertions
 ├── .github/workflows/    backend-ci · frontend-ci · integration-e2e
 ├── paper/                LaTeX source + compiled manuscript
 ├── compose.yaml          Three services, bridge network, semantic tags
