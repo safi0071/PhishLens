@@ -16,7 +16,9 @@
 
 %% Lightweight \todo so the scaffold builds without the todonotes package.
 %% Swap for \usepackage{todonotes} if margin notes are preferred.
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} \textit{#1}\textbf{]}}}
+\newif\ifdraftmode
+\draftmodetrue
+\newcommand{\todo}[1]{\ifdraftmode\textcolor{red}{\textbf{[TODO:} \textit{#1}\textbf{]}}\fi}
 
 \begin{document}
 
@@ -69,7 +71,10 @@ before in public repositories and preprints. The contribution is the overlap
 measurement, the sufficiency audit, and the non-repairability conclusion.}
 
 \section{Dataset and Verified Artifacts}
-\todo{Report provenance and integrity, then argue from Table~\ref{tab:e2} that
+The dataset is the UCI release (id 967): 235{,}795 rows and 56 columns, of
+which 134{,}850 are legitimate and 100{,}945 are phishing, with no null values.
+It contains 425 duplicate URLs and no URL carries conflicting labels.
+\todo{Argue from Table~\ref{tab:e2} that
 at least three artifacts are each independently sufficient, so no single
 feature removal can work.}
 
@@ -103,9 +108,18 @@ barely moves across the restriction sequence while ROC-AUC and PR-AUC collapse.}
 \input{tables/e6_figure}
 
 \section{External Validation}
-\todo{Report the transfer result, with false-positive rate given separately for
-legitimate homepages and legitimate deep links. If no external corpus was
-present, say the experiment was skipped and substitute no estimate.}
+An external transfer experiment (E7) was specified but not executed. It was to
+train the URL-only model on PhiUSIIL and report the false-positive rate
+separately for legitimate homepages and legitimate deep links on an independent
+corpus, PILU-60K, which separates index URLs from login URLs. The access request
+was never answered, so no external corpus was available, the experiment was
+skipped, and this paper substitutes no estimate for it.
+
+One fact holds regardless. PhiUSIIL's held-out partition contains zero
+legitimate deep links, so the deployment false-positive rate is not merely
+unmeasured but unmeasurable within the dataset. The training script records
+this directly: \texttt{legit\_deep\_links\_in\_test} is 0 and
+\texttt{fpr\_on\_legit\_deep\_links} is null.
 
 \section{System Architecture, DevOps Pipeline and Reproducibility}
 
