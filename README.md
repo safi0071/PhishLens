@@ -1,16 +1,14 @@
 # PhishLens — Multi-Technology DevOps & Reproducible Research Platform
 
 Angular → PHP 8.3 API → Python research microservice, orchestrated with Docker
-Compose, gated by three independent GitHub Actions pipelines, deployed to AWS
-EC2, and configured with Ansible.
-
-> **TODO before submission:** every `TODO` marker in this file needs your real
-> URL, IP, or screenshot. Search for `TODO` and fill them in.
+Compose, gated by three independent GitHub Actions pipelines, deployed to a cloud VM,
+and configured with Ansible.
 
 | | |
 |---|---|
-| **Live application** | TODO `http://<EC2_PUBLIC_IP>:4200` |
-| **PHP API** | TODO `http://<EC2_PUBLIC_IP>:8080` |
+| **Live application** | TODO public frontend URL (cloud VM deployment, see section 5) |
+| **PHP API** | TODO public API URL |
+| **Repository** | https://github.com/safi0071/PhishLens |
 | **Manuscript** | [`paper/Journal_Manuscript.pdf`](paper/Journal_Manuscript.pdf) |
 | **Author** | Muhammad Safi Ur Rehman (231987), BSSE VII, Air University Islamabad |
 
@@ -125,7 +123,7 @@ Docker Engine 24+, Docker Compose v2, Git.
 ### Run the whole platform with one command
 
 ```bash
-git clone TODO_REPO_URL && cd semester-research-devops
+git clone https://github.com/safi0071/PhishLens && cd PhishLens
 cp .env.example .env            # adjust ALLOWED_ORIGIN / API_BASE_URL if needed
 docker compose up -d --build
 docker compose ps
@@ -205,48 +203,68 @@ failed assertion means the gate job never starts, so deployment is blocked.
 
 ---
 
-## 5. AWS EC2 & Ansible Proof-of-Work
+## 5. Cloud Deployment & Ansible Proof-of-Work
 
-### EC2 instance
+### What was deployed
+AWS and Azure both require payment-card verification, which was unavailable, so
+no EC2 deployment was made. The cloud deployment target is a GitHub Codespaces
+VM, which is a cloud VM with a public URL, not EC2. The artefacts are unchanged:
+the same `compose.yaml`, the same three images, the same `.env` configuration
+and the same Ansible playbook, to be verified by the same end-to-end suite
+against the public endpoint, with port 5000 unforwarded. The rows below stay
+`TODO` until that run has happened.
 
 | | |
 |---|---|
-| AMI | TODO Ubuntu 24.04 LTS |
-| Instance type | TODO `t3.micro` |
-| Region | TODO |
-| Public IPv4 | TODO |
-| Storage | TODO 20 GiB gp3 |
+| Platform | GitHub Codespaces |
+| Public frontend URL | TODO |
+| Public API URL | TODO |
+| Verification | TODO result of `PHP_URL=... FRONTEND_URL=... bash tests/e2e/run_e2e.sh` |
 
-### Provisioning
+- TODO screenshot: Codespaces PORTS tab (4200 and 8080 public, 5000 absent)
+- TODO screenshot: browser at the public frontend URL showing a live scan
+- TODO screenshot: `docker compose ps` in the Codespace
+
+### Intended EC2 design (not deployed)
+The design below is what an EC2 deployment would use. It was not executed.
 
 ```bash
-ssh -i phishlens-key.pem ubuntu@<EC2_PUBLIC_IP>
 sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
 sudo usermod -aG docker ubuntu && newgrp docker
-git clone TODO_REPO_URL && cd semester-research-devops
+git clone https://github.com/safi0071/PhishLens && cd PhishLens
 cp .env.example .env
-# point the frontend bundle and CORS at the public address
 sed -i "s#API_BASE_URL=.*#API_BASE_URL=http://<EC2_PUBLIC_IP>:8080#" .env
 sed -i "s#ALLOWED_ORIGIN=.*#ALLOWED_ORIGIN=http://<EC2_PUBLIC_IP>:4200#" .env
 docker compose up -d --build
 ```
 
-### Security Group — least privilege
+Security Group, intended design:
 
 | Type | Protocol | Port | Source | Why |
 |---|---|---|---|---|
-| SSH | TCP | 22 | TODO `<your-ip>/32` | Admin access. **Not** `0.0.0.0/0` |
+| SSH | TCP | 22 | `<your-ip>/32` | Admin access. **Not** `0.0.0.0/0` |
 | HTTP | TCP | 80 | `0.0.0.0/0` | Public web |
 | HTTPS | TCP | 443 | `0.0.0.0/0` | Public web (TLS) |
 | Custom TCP | TCP | 4200 | `0.0.0.0/0` | Angular UI |
 | Custom TCP | TCP | 8080 | `0.0.0.0/0` | PHP API |
 
-Port 5000 is deliberately **absent**: the research service is internal-only and
-must not be reachable from the internet. `integration-e2e.yml` asserts this.
+Port 5000 is deliberately **absent**: the research service is internal-only.
+`integration-e2e.yml` asserts it is not host-reachable.
 
-- TODO screenshot: Security Group inbound rules
-- TODO screenshot: browser at `http://<EC2_PUBLIC_IP>:4200` showing a live scan
-- TODO screenshot: `docker compose ps` on the instance
+### Local deployment evidence
+
+Image tags (`docs/evidence/image_tags.txt`): `phishlens/backend-php`,
+`phishlens/ml-service` and `phishlens/frontend`, each tagged `v1.0.0` and
+`latest`.
+
+`docker compose ps` (`docs/evidence/compose_ps.txt`):
+
+```
+NAME                 IMAGE                          COMMAND                  SERVICE       CREATED          STATUS                    PORTS
+phishlens-frontend   phishlens/frontend:v1.0.0      "/docker-entrypoint.…"   frontend      29 minutes ago   Up 14 minutes (healthy)   0.0.0.0:4200->80/tcp, [::]:4200->80/tcp
+phishlens-ml         phishlens/ml-service:v1.0.0    "gunicorn -w 1 --thr…"   ml-service    14 minutes ago   Up 14 minutes (healthy)   5000/tcp
+phishlens-php        phishlens/backend-php:v1.0.0   "docker-php-entrypoi…"   backend-php   29 minutes ago   Up 14 minutes (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+```
 
 ### Ansible
 
@@ -263,9 +281,22 @@ the other two are Debian.
 
 **Idempotency proof** — run twice, second run reports `changed=0`:
 
+Run 1 (`docs/evidence/ansible_run1.txt`):
+
 ```
-TODO paste PLAY RECAP from run 1   (ok=N changed=N failed=0)
-TODO paste PLAY RECAP from run 2   (ok=N changed=0 failed=0)
+PLAY RECAP *********************************************************************
+phishlens-frontend         : ok=8    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+phishlens-ml               : ok=8    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+phishlens-php              : ok=9    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0
+```
+
+Run 2 (`docs/evidence/ansible_run2.txt`):
+
+```
+PLAY RECAP *********************************************************************
+phishlens-frontend         : ok=7    changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+phishlens-ml               : ok=7    changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+phishlens-php              : ok=8    changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
 ```
 
 ---
@@ -274,11 +305,11 @@ TODO paste PLAY RECAP from run 2   (ok=N changed=0 failed=0)
 
 - **Compiled PDF:** [`paper/Journal_Manuscript.pdf`](paper/Journal_Manuscript.pdf)
 - **LaTeX source:** [`paper/main.tex`](paper/main.tex), [`paper/refs.bib`](paper/refs.bib)
-- **Target venue:** TODO (IEEE conference template, `IEEEtran`)
+- **Target venue:** IEEE conference format (`IEEEtran` template); no specific venue chosen
 
 The manuscript includes a dedicated **System Architecture, DevOps Pipeline &
 Reproducibility** section covering the PHP/Angular architecture, the Compose
-setup, the three GitHub Actions pipelines, EC2 deployment, and the Ansible
+setup, the three GitHub Actions pipelines, cloud VM deployment, and the Ansible
 automation.
 
 ### Citation
@@ -289,7 +320,7 @@ automation.
   title  = {Class-Conditional Covariate Overlap in Phishing URL Benchmarks},
   year   = {2026},
   note   = {BSSE VII Capstone, Air University Islamabad},
-  howpublished = {\url{TODO_REPO_URL}}
+  howpublished = {\url{https://github.com/safi0071/PhishLens}}
 }
 ```
 
